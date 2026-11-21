@@ -11347,7 +11347,7 @@ async function showRamayanamPanel(kanda, sarga) {
 }
 
 // ── Lineage Chart ──────────────────────────────────────────────────────────
-function showRamayanamLineage() {
+function showRamayanamLineage(tab) {
   const panel = $panelRamayanam;
   if (!panel._content) return;
 
@@ -11359,17 +11359,17 @@ function showRamayanamLineage() {
   // Show sub-pills: Rama / Sita
   const sargaPills = panel._sargaPills;
   sargaPills.innerHTML = '';
-  for (const tab of [{id: 'rama', label: 'रामवंशः (इक्ष्वाकुवंशः)'}, {id: 'sita', label: 'सीतावंशः (जनकवंशः)'}]) {
+  for (const t of [{id: 'rama', label: 'रामवंशः (इक्ष्वाकुवंशः)'}, {id: 'sita', label: 'सीतावंशः (जनकवंशः)'}]) {
     const pill = document.createElement('button');
     pill.className = 'ram-sarga-pill proofread dev-text';
-    pill._devText = tab.label;
-    pill.textContent = translit(tab.label);
-    pill.dataset.sarga = tab.id;
-    pill.addEventListener('click', () => renderLineageTree(tab.id));
+    pill._devText = t.label;
+    pill.textContent = translit(t.label);
+    pill.dataset.sarga = t.id;
+    pill.addEventListener('click', () => renderLineageTree(t.id));
     sargaPills.appendChild(pill);
   }
 
-  renderLineageTree('rama');
+  renderLineageTree(tab || 'rama');
 }
 
 function _lNode(name, iast, note, highlight) {
@@ -11401,6 +11401,8 @@ function renderLineageTree(which) {
   const content = panel._content;
   content.innerHTML = '';
   content.scrollTop = 0;
+
+  history.replaceState({}, '', `?book=ramayanam&view=lineage&tab=${which}`);
 
   // Active pill
   panel._sargaPills.querySelectorAll('.ram-sarga-pill').forEach(p => {
@@ -13144,9 +13146,14 @@ async function init() {
         const pParam = parseInt(params.get('p')) || 1;
         await showParayanam(aParam, pParam);
       } else if (urlBook === 'ramayanam') {
-        const kParam = parseInt(params.get('kanda')) || 1;
-        const sParam = parseInt(params.get('sarga')) || 1;
-        await showRamayanamPanel(kParam, sParam);
+        if (params.get('view') === 'lineage') {
+          await showRamayanamPanel(1, 1);
+          showRamayanamLineage(params.get('tab') || 'rama');
+        } else {
+          const kParam = parseInt(params.get('kanda')) || 1;
+          const sParam = parseInt(params.get('sarga')) || 1;
+          await showRamayanamPanel(kParam, sParam);
+        }
       } else if (urlBook === 'anuvada-prarambhik') {
         const exParam = parseInt(params.get('ex')) || 1;
         await showAnuvadaPanel(exParam);
