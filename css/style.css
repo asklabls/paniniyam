@@ -3604,7 +3604,6 @@ table.commentary-md-table thead tr {
   position: relative;
 }
 .lineage-card .lc-name { font-weight: 700; }
-.lineage-card .lc-iast { font-family: var(--font-ui); font-size: .78em; color: var(--muted); }
 .lineage-card.highlight {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, var(--card-bg));

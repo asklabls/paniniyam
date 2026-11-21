@@ -11375,10 +11375,18 @@ function showRamayanamLineage() {
 function _lNode(name, iast, note, highlight) {
   const card = document.createElement('div');
   card.className = 'lineage-card' + (highlight ? ' highlight' : '');
-  let html = `<div class="lc-name">${name}</div>`;
-  if (iast) html += `<div class="lc-iast">${iast}</div>`;
-  if (note) html += `<div class="lc-note">${note}</div>`;
-  card.innerHTML = html;
+  const nameEl = document.createElement('div');
+  nameEl.className = 'lc-name dev-text';
+  nameEl._devText = name;
+  nameEl.textContent = translit(name);
+  card.appendChild(nameEl);
+  if (note) {
+    const noteEl = document.createElement('div');
+    noteEl.className = 'lc-note dev-text';
+    noteEl._devText = note;
+    noteEl.textContent = translit(note);
+    card.appendChild(noteEl);
+  }
   return card;
 }
 
@@ -11441,21 +11449,39 @@ function renderLineageTree(which) {
   if (data.marriages) {
     const md = document.createElement('div');
     md.className = 'lineage-marriage';
-    let html = '<table><tr><th>वरः</th><th>वधूः</th><th>पिता</th></tr>';
-    for (const m of data.marriages) {
-      html += `<tr><td>${m[0]}</td><td>${m[1]}</td><td>${m[2]}</td></tr>`;
+    const tbl = document.createElement('table');
+    const hdr = document.createElement('tr');
+    for (const h of ['वरः', 'वधूः', 'पिता']) {
+      const th = document.createElement('th');
+      th.className = 'dev-text';
+      th._devText = h;
+      th.textContent = translit(h);
+      hdr.appendChild(th);
     }
-    html += '</table>';
-    md.innerHTML = html;
+    tbl.appendChild(hdr);
+    for (const m of data.marriages) {
+      const tr = document.createElement('tr');
+      for (const cell of m) {
+        const td = document.createElement('td');
+        td.className = 'dev-text';
+        td._devText = cell;
+        td.textContent = translit(cell);
+        tr.appendChild(td);
+      }
+      tbl.appendChild(tr);
+    }
+    md.appendChild(tbl);
     tree.appendChild(md);
   }
 
   // Source
   const src = document.createElement('div');
-  src.className = 'lineage-source';
-  src.textContent = which === 'rama'
-    ? 'Source: बालकाण्ड सर्ग ७० (Vasishtha narrates)'
-    : 'Source: बालकाण्ड सर्ग ७१ (Janaka narrates)';
+  src.className = 'lineage-source dev-text';
+  const srcText = which === 'rama'
+    ? 'आधारः — बालकाण्ड सर्ग ७० (वसिष्ठकथनम्)'
+    : 'आधारः — बालकाण्ड सर्ग ७१ (जनककथनम्)';
+  src._devText = srcText;
+  src.textContent = translit(srcText);
   tree.appendChild(src);
 
   content.appendChild(tree);
