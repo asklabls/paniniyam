@@ -3564,6 +3564,129 @@ table.commentary-md-table thead tr {
 .ram-sarga-pill.proofread {
   border-color: var(--accent);
 }
+.ram-kanda-pill.lineage-pill {
+  font-family: var(--font-ui);
+  font-size: .82em;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.ram-kanda-pill.lineage-pill.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+/* ── Lineage tree ──────────────────────────────────────────────── */
+.lineage-tree {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 8px 40px;
+  gap: 0;
+}
+.lineage-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.lineage-card {
+  font-family: var(--font-dev);
+  font-size: .95em;
+  padding: 6px 16px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+  text-align: center;
+  line-height: 1.4;
+  max-width: 300px;
+  position: relative;
+}
+.lineage-card .lc-name { font-weight: 700; }
+.lineage-card .lc-iast { font-family: var(--font-ui); font-size: .78em; color: var(--muted); }
+.lineage-card.highlight {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--card-bg));
+  box-shadow: 0 2px 8px rgba(139,69,19,.15);
+}
+.lineage-card.highlight .lc-name { color: var(--accent); }
+.lineage-card .lc-note {
+  font-family: var(--font-ui); font-size: .72em; color: var(--muted); font-style: italic;
+}
+.lineage-connector {
+  width: 2px;
+  height: 20px;
+  background: var(--border);
+}
+.lineage-branch {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  position: relative;
+  padding-top: 20px;
+}
+.lineage-branch::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: 20px;
+  background: var(--border);
+}
+.lineage-branch-child {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.lineage-branch-child::before {
+  content: '';
+  width: 2px;
+  height: 16px;
+  background: var(--border);
+}
+.lineage-hline {
+  position: absolute;
+  top: 20px;
+  height: 2px;
+  background: var(--border);
+}
+.lineage-source {
+  font-family: var(--font-ui);
+  font-size: .75em;
+  color: var(--muted);
+  text-align: center;
+  margin-top: 24px;
+  font-style: italic;
+}
+.lineage-marriage {
+  margin-top: 24px;
+  width: 100%;
+  max-width: 500px;
+}
+.lineage-marriage table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-dev);
+  font-size: .88em;
+}
+.lineage-marriage th {
+  font-weight: 600;
+  color: var(--accent);
+  border-bottom: 2px solid var(--accent);
+  padding: 6px 10px;
+  text-align: left;
+}
+.lineage-marriage td {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+@media (max-width: 480px) {
+  .lineage-card { font-size: .85em; padding: 5px 10px; }
+  .lineage-branch { gap: 10px; }
+}
 .ram-content {
   flex: 1;
   overflow-y: auto;

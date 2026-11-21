@@ -11276,6 +11276,14 @@ async function showRamayanamPanel(kanda, sarga) {
       pill.addEventListener('click', () => showRamayanamPanel(k.num, 1));
       kandaPills.appendChild(pill);
     }
+    // Lineage pill (special, after kandas)
+    const lineagePill = document.createElement('button');
+    lineagePill.className = 'ram-kanda-pill lineage-pill';
+    lineagePill.textContent = 'Lineage';
+    lineagePill.dataset.kanda = 'lineage';
+    lineagePill.addEventListener('click', () => showRamayanamLineage());
+    kandaPills.appendChild(lineagePill);
+
     nav.appendChild(kandaPills);
     panel._kandaPills = kandaPills;
 
@@ -11336,6 +11344,213 @@ async function showRamayanamPanel(kanda, sarga) {
   }
 
   await showRamayanamSarga(kanda, sarga);
+}
+
+// ── Lineage Chart ──────────────────────────────────────────────────────────
+function showRamayanamLineage() {
+  const panel = $panelRamayanam;
+  if (!panel._content) return;
+
+  // Update kanda pills — deactivate all, activate lineage
+  panel._kandaPills.querySelectorAll('.ram-kanda-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.kanda === 'lineage');
+  });
+
+  // Show sub-pills: Rama / Sita
+  const sargaPills = panel._sargaPills;
+  sargaPills.innerHTML = '';
+  for (const tab of [{id: 'rama', label: 'रामवंशः (इक्ष्वाकुवंशः)'}, {id: 'sita', label: 'सीतावंशः (जनकवंशः)'}]) {
+    const pill = document.createElement('button');
+    pill.className = 'ram-sarga-pill proofread dev-text';
+    pill._devText = tab.label;
+    pill.textContent = translit(tab.label);
+    pill.dataset.sarga = tab.id;
+    pill.addEventListener('click', () => renderLineageTree(tab.id));
+    sargaPills.appendChild(pill);
+  }
+
+  renderLineageTree('rama');
+}
+
+function _lNode(name, iast, note, highlight) {
+  const card = document.createElement('div');
+  card.className = 'lineage-card' + (highlight ? ' highlight' : '');
+  let html = `<div class="lc-name">${name}</div>`;
+  if (iast) html += `<div class="lc-iast">${iast}</div>`;
+  if (note) html += `<div class="lc-note">${note}</div>`;
+  card.innerHTML = html;
+  return card;
+}
+
+function _lConn() {
+  const c = document.createElement('div');
+  c.className = 'lineage-connector';
+  return c;
+}
+
+function renderLineageTree(which) {
+  const panel = $panelRamayanam;
+  const content = panel._content;
+  content.innerHTML = '';
+  content.scrollTop = 0;
+
+  // Active pill
+  panel._sargaPills.querySelectorAll('.ram-sarga-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.sarga === which);
+  });
+
+  const tree = document.createElement('div');
+  tree.className = 'lineage-tree';
+
+  const data = which === 'rama' ? _ramaLineage() : _sitaLineage();
+
+  for (let i = 0; i < data.chain.length; i++) {
+    const e = data.chain[i];
+    tree.appendChild(_lNode(e[0], e[1], e[2], e[3]));
+    if (i < data.chain.length - 1) tree.appendChild(_lConn());
+  }
+
+  // Branch (sons)
+  if (data.branch) {
+    const br = document.createElement('div');
+    br.className = 'lineage-branch';
+    // Horizontal line across children
+    const hline = document.createElement('div');
+    hline.className = 'lineage-hline';
+    const childCount = data.branch.length;
+    const pct = 100 / (childCount + 1);
+    hline.style.left = pct + '%';
+    hline.style.right = pct + '%';
+    br.appendChild(hline);
+
+    for (const child of data.branch) {
+      const ch = document.createElement('div');
+      ch.className = 'lineage-branch-child';
+      ch.appendChild(_lNode(child[0], child[1], child[2], child[3]));
+      // Sub-children (wives)
+      if (child[4]) {
+        ch.appendChild(_lConn());
+        ch.appendChild(_lNode(child[4][0], child[4][1], child[4][2], child[4][3]));
+      }
+      br.appendChild(ch);
+    }
+    tree.appendChild(br);
+  }
+
+  // Marriage table
+  if (data.marriages) {
+    const md = document.createElement('div');
+    md.className = 'lineage-marriage';
+    let html = '<table><tr><th>वरः</th><th>वधूः</th><th>पिता</th></tr>';
+    for (const m of data.marriages) {
+      html += `<tr><td>${m[0]}</td><td>${m[1]}</td><td>${m[2]}</td></tr>`;
+    }
+    html += '</table>';
+    md.innerHTML = html;
+    tree.appendChild(md);
+  }
+
+  // Source
+  const src = document.createElement('div');
+  src.className = 'lineage-source';
+  src.textContent = which === 'rama'
+    ? 'Source: बालकाण्ड सर्ग ७० (Vasishtha narrates)'
+    : 'Source: बालकाण्ड सर्ग ७१ (Janaka narrates)';
+  tree.appendChild(src);
+
+  content.appendChild(tree);
+}
+
+function _ramaLineage() {
+  return {
+    chain: [
+      ['ब्रह्मा', 'Brahmā', 'सृष्टिकर्ता', false],
+      ['मरीचिः', 'Marīci', null, false],
+      ['कश्यपः', 'Kaśyapa', null, false],
+      ['विवस्वान्', 'Vivasvān', 'सूर्यः', false],
+      ['मनुः वैवस्वतः', 'Manu Vaivasvata', 'प्रजापतिः', false],
+      ['इक्ष्वाकुः', 'Ikṣvāku', 'अयोध्यायां प्रथमो राजा', true],
+      ['कुक्षिः', 'Kukṣi', null, false],
+      ['विकुक्षिः', 'Vikukṣi', null, false],
+      ['बाणः', 'Bāṇa', null, false],
+      ['अनरण्यः', 'Anaraṇya', null, false],
+      ['पृथुः', 'Pṛthu', null, false],
+      ['त्रिशङ्कुः', 'Triśaṅku', null, false],
+      ['धुन्धुमारः', 'Dhundhumāra', null, false],
+      ['युवनाश्वः', 'Yuvanāśva', null, false],
+      ['मान्धाता', 'Māndhātā', 'पृथिवीपतिः', false],
+      ['सुसन्धिः', 'Susandhi', null, false],
+      ['ध्रुवसन्धिः', 'Dhruvasandhi', null, false],
+      ['भरतः', 'Bharata', null, false],
+      ['असितः', 'Asita', null, false],
+      ['सगरः', 'Sagara', 'सगरेण सहितः — गरविषसहितः जातः', false],
+      ['असमञ्जः', 'Asamañja', null, false],
+      ['अंशुमान्', 'Aṃśumān', null, false],
+      ['दिलीपः', 'Dilīpa', null, false],
+      ['भगीरथः', 'Bhagīratha', 'गङ्गाम् अवतारयत्', true],
+      ['ककुत्स्थः', 'Kakutstha', null, false],
+      ['रघुः', 'Raghu', 'रघुवंशस्य नामकरः', true],
+      ['प्रवृद्धः (कल्माषपादः)', 'Pravṛddha / Kalmāṣapāda', null, false],
+      ['शङ्खणः', 'Śaṅkhaṇa', null, false],
+      ['सुदर्शनः', 'Sudarśana', null, false],
+      ['अग्निवर्णः', 'Agnivarṇa', null, false],
+      ['शीघ्रगः', 'Śīghraga', null, false],
+      ['मरुः', 'Maru', null, false],
+      ['प्रशुश्रुकः', 'Praśuśruka', null, false],
+      ['अम्बरीषः', 'Ambarīṣa', null, false],
+      ['नहुषः', 'Nahuṣa', null, false],
+      ['ययातिः', 'Yayāti', null, false],
+      ['नाभागः', 'Nābhāga', null, false],
+      ['अजः', 'Aja', null, false],
+      ['दशरथः', 'Daśaratha', 'अयोध्याधिपतिः', true],
+    ],
+    branch: [
+      ['श्रीरामः', 'Śrī Rāma', null, true, ['सीता', 'Sītā', 'जनकपुत्री', true]],
+      ['लक्ष्मणः', 'Lakṣmaṇa', null, true, ['ऊर्मिला', 'Ūrmilā', 'जनकपुत्री', false]],
+      ['भरतः', 'Bharata', null, true, ['माण्डवी', 'Māṇḍavī', 'कुशध्वजपुत्री', false]],
+      ['शत्रुघ्नः', 'Śatrughna', null, true, ['श्रुतकीर्तिः', 'Śrutakīrti', 'कुशध्वजपुत्री', false]],
+    ],
+    marriages: [
+      ['रामः', 'सीता', 'जनकः'],
+      ['लक्ष्मणः', 'ऊर्मिला', 'जनकः'],
+      ['भरतः', 'माण्डवी', 'कुशध्वजः'],
+      ['शत्रुघ्नः', 'श्रुतकीर्तिः', 'कुशध्वजः'],
+    ],
+  };
+}
+
+function _sitaLineage() {
+  return {
+    chain: [
+      ['निमिः', 'Nimi', 'विदेहवंशस्य संस्थापकः', true],
+      ['मिथिः', 'Mithi', 'मिथिलायाः नामकरः', false],
+      ['जनकः (प्रथमः)', 'Janaka I', null, false],
+      ['उदावसुः', 'Udāvasu', null, false],
+      ['नन्दिवर्धनः', 'Nandivardhana', null, false],
+      ['सुकेतुः', 'Suketu', null, false],
+      ['देवरातः', 'Devarāta', null, false],
+      ['बृहद्रथः', 'Bṛhadratha', null, false],
+      ['महावीरः', 'Mahāvīra', null, false],
+      ['सुधृतिः', 'Sudhṛti', null, false],
+      ['धृष्टकेतुः', 'Dhṛṣṭaketu', null, false],
+      ['हर्यश्वः', 'Haryaśva', null, false],
+      ['मरुः', 'Maru', null, false],
+      ['प्रतीन्धकः', 'Pratīndhaka', null, false],
+      ['कीर्तिरथः', 'Kīrtiratha', null, false],
+      ['देवमीढः', 'Devamīḍha', null, false],
+      ['विबुधः', 'Vibudha', null, false],
+      ['महीध्रकः', 'Mahīdhraka', null, false],
+      ['कीर्तिरातः', 'Kīrtirāta', null, false],
+      ['महारोमा', 'Mahāromā', null, false],
+      ['स्वर्णरोमा', 'Svarṇaromā', null, false],
+      ['ह्रस्वरोमा', 'Hrasvaromā', null, false],
+    ],
+    branch: [
+      ['जनकः (सीरध्वजः)', 'Janaka Sīradhvaja', 'मिथिलाधिपतिः', true, ['सीता', 'Sītā', 'रामपत्नी', true]],
+      ['कुशध्वजः', 'Kuśadhvaja', 'सांकाश्यपुराधिपतिः', true, ['माण्डवी', 'Māṇḍavī', 'भरतपत्नी', false]],
+    ],
+    marriages: null,
+  };
 }
 
 async function showRamayanamSarga(kanda, sarga) {
