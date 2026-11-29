@@ -11343,7 +11343,106 @@ async function showRamayanamPanel(kanda, sarga) {
     }
   }
 
+  // ♡ Favorites pill at the end
+  const favPill = document.createElement('button');
+  favPill.className = 'ram-sarga-pill ram-fav-pill';
+  favPill.textContent = 'fav';
+  favPill.title = 'प्रिय श्लोकाः';
+  favPill.addEventListener('click', () => showRamayanamFavs(kanda));
+  sargaPills.appendChild(favPill);
+
   await showRamayanamSarga(kanda, sarga);
+}
+
+// ── Favorites view ────────────────────────────────────────────────────────
+let ramFavsCache = null;
+async function loadRamFavs() {
+  if (ramFavsCache) return ramFavsCache;
+  const res = await fetch(`${PRIVATE_BASE}/ramayanam/favs.json`);
+  if (!res.ok) return [];
+  ramFavsCache = await res.json();
+  return ramFavsCache;
+}
+
+async function showRamayanamFavs(kanda) {
+  const panel = $panelRamayanam;
+  const content = panel._content;
+  content.innerHTML = '';
+
+  // Mark fav pill active
+  panel._sargaPills.querySelectorAll('.ram-sarga-pill').forEach(p => {
+    p.classList.toggle('active', p.classList.contains('ram-fav-pill'));
+  });
+
+  const allFavs = await loadRamFavs();
+  const favs = allFavs.filter(f => f.k === kanda);
+
+  if (!favs.length) {
+    content.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted)">No favorites in this kanda yet</div>';
+    return;
+  }
+
+  const meta = await loadRamMeta();
+  const kandaDir = meta.kanda_dirs[kanda];
+
+  const header = document.createElement('div');
+  header.className = 'ram-sarga-header';
+  const titleEl = document.createElement('h2');
+  titleEl.className = 'ram-sarga-title dev-text';
+  titleEl._devText = `♡ ${meta.kandas[kanda-1].name} — प्रिय श्लोकाः (${favs.length})`;
+  titleEl.textContent = translit(titleEl._devText);
+  header.appendChild(titleEl);
+  content.appendChild(header);
+
+  // Group by sarga
+  const bySarga = {};
+  for (const f of favs) {
+    if (!bySarga[f.s]) bySarga[f.s] = [];
+    bySarga[f.s].push(f);
+  }
+
+  for (const [sarga, shlokas] of Object.entries(bySarga).sort((a,b) => a[0]-b[0])) {
+    const sargaLabel = document.createElement('div');
+    sargaLabel.className = 'ram-fav-sarga-label dev-text';
+    sargaLabel._devText = `सर्ग ${sarga}`;
+    sargaLabel.textContent = translit(sargaLabel._devText);
+    sargaLabel.style.cssText = 'cursor:pointer;padding:0.3rem 0.5rem;margin:0.5rem 0 0.2rem;font-weight:600;color:var(--accent);font-size:0.9rem;';
+    sargaLabel.addEventListener('click', () => showRamayanamSarga(kanda, +sarga));
+    content.appendChild(sargaLabel);
+
+    const sargaDir = `sarga_${String(sarga).padStart(3,'0')}`;
+    for (const sh of shlokas) {
+      const card = document.createElement('div');
+      card.className = 'sutra-card ram-shloka-card';
+      const row = document.createElement('div');
+      row.className = 'sutra-row ram-shloka-row';
+
+      const numEl = document.createElement('span');
+      numEl.className = 'sutra-id ram-shloka-num';
+      numEl.textContent = sh.n;
+      row.appendChild(numEl);
+
+      const textEl = document.createElement('span');
+      textEl.className = 'sutra-text dev-text';
+      textEl._devText = sh.t;
+      textEl.textContent = translit(sh.t);
+      row.appendChild(textEl);
+
+      // Audio button
+      const audioFile = String(sh.n).padStart(3, '0');
+      const audioBtn = document.createElement('button');
+      audioBtn.className = 'audio-btn';
+      audioBtn.textContent = '▶';
+      audioBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        playRamShloka(kanda, sarga, audioFile, audioBtn, kandaDir, sargaDir);
+      });
+      row.appendChild(audioBtn);
+
+      card.appendChild(row);
+      content.appendChild(card);
+    }
+  }
 }
 
 // ── Lineage Chart ──────────────────────────────────────────────────────────

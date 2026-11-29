@@ -3564,6 +3564,14 @@ table.commentary-md-table thead tr {
 .ram-sarga-pill.proofread {
   border-color: var(--accent);
 }
+.ram-fav-pill {
+  color: #e25555;
+  border-color: #e25555;
+  font-size: 1.1em;
+}
+.ram-fav-pill:hover { background: #e25555; color: #fff; }
+.ram-fav-pill.active { background: #e25555; color: #fff; border-color: #e25555; }
+.ram-fav-sarga-label { font-family: var(--font-dev); }
 .ram-kanda-pill.lineage-pill {
   font-family: var(--font-ui);
   font-size: .82em;

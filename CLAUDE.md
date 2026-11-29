@@ -13,7 +13,9 @@ paniniyam/
 ├── contact.html            # Contact Us page
 ├── css/style.css           # All styles (v122)
 ├── js/
-│   ├── app.js              # All app logic (~6500 lines, v223)
+│   ├── app.js              # All app logic (~13000 lines, v341)
+│   ├── subanta.js           # Subanta (declension) engine
+│   ├── shabda.js            # Shabda (word form) engine
 │   └── sanscript.js        # Transliteration library (do not edit)
 ├── forms/
 │   ├── pratyaya.txt        # Pratyaya reference table (pipe-delimited, see format below)
@@ -97,6 +99,10 @@ Vault OCR scripts (at /Users/au/Downloads/Python_Scripts/OCR/): `Combine_markdow
 | `visuals/concepts/{category}/{term}.svg` | Concept diagrams | 221 files |
 | `visuals/prakaranas/{term}.svg` | Prakarana diagrams | |
 | `bhattikavya/sarga_01.json` … `sarga_21.json` | Per-sarga Bhattikavya shlokas + Jayamaṅgalā commentary | 20 sargas, 1323 shlokas (no sarga 15) |
+| `ramayanam/{kanda}.{sarga}.json` | Per-sarga Ramayanam shlokas | 645 sargas across 7 kandas |
+| `ramayanam/meta.json` | Kanda metadata (names, sarga counts, ready counts) | |
+| `ramayanam/search.json` | Full-text search index (~6.8MB) | all kandas |
+| `ramayanam_audio/{kanda_dir}/sarga_{NNN}/{NNN}.mp3` | Per-shloka audio (kandas 1–6) | 21,076 files |
 
 ### Removed files (copyright — do not re-add)
 - `sutraani/sutrartha_english.txt` — owner's personal commentary, planned as book
@@ -256,10 +262,13 @@ Sutra ID format: `${adhyaya}${pada}${serial.padStart(3,'0')}` e.g. 7.2.1 → `"7
 
 ### Nav structure
 ```
+Shivasutrani (leaf)
+Parayanam    (parayanam-btn)
 Ashtadhyayi  (adhyaya-tree)
 Dhatupatha   (lazy-gana-tree)
 Visuals      (visual-library)
 Books        (sub-tree)
+  ├─ रामायणम्       (ramayanam-panel)
   └─ भट्टिकाव्यम्  (bhattikavya-panel)
 References   (sub-tree)
   ├─ प्रत्ययाः     (sub-tree → pratyaya-page children)
@@ -285,6 +294,7 @@ When adding a new book (e.g. Ramayanam), add it as a child of `books` sub-tree.
 - `'pratyaya-suchi'` — opens प्रत्यय-सूची panel (#panel-pratyaya-suchi, sub-tree child type)
 - `'visual-library'` — opens Visual Library panel
 - `'about-menu'` — single click opens about panel
+- `'ramayanam-panel'` — opens Ramayanam panel (sub-tree child type)
 
 **Sub-tree child dispatch** (`buildBookEntry` inner loop): each `page.type` must have an explicit case in the `if/else` chain. Missing types fall through to `showPratyayaPage()` — always add a case when creating a new panel type.
 
@@ -364,7 +374,20 @@ When adding a new book (e.g. Ramayanam), add it as a child of `books` sub-tree.
 - `visuals` — Visual Library (concept + prakarana SVG browser)
 - `varnochchaaran` — Varnochchaaran Shiksha panel
 - `bhattikavya` — Bhattikavya shloka reader
+- `parayanam` — Sūtra Pārāyaṇam (daily chanting)
+- `ramayanam` — Valmiki Ramayanam shloka reader with audio
 - `about` — credits / contact / support
+
+### Sūtra Pārāyaṇam panel
+- Nav: between शिवसूत्राणि and अष्टाध्यायी; type `'parayanam-btn'`
+- Panel: `#panel-parayanam`; URL: `?book=parayanam&a=N&p=N`
+- Data: reuses `sutraList` (loaded at startup) + existing audio (`audio/sutraani/{a}-{p}.txt` base64)
+- Layout: Ramayanam-style — sticky nav with adhyaya pills (प्रथम…अष्टम) + pada pills (पाद-१…पाद-४)
+- `PAR_ADHYAYA_SHORT` — short adhyaya names for pills
+- `showParayanam(a, p)` — renders simplified sutra cards (number + text + ▶ audio only, no meta/commentary)
+- Own autoplay system: `parAutoplay`, `parAudio`, `playParCardAt()`, `stopParAutoplay()` — independent from main reader autoplay
+- Reuses `ram-nav`, `ram-kanda-pill`, `ram-sarga-pill`, `ram-content` CSS classes from Ramayanam
+- Future: replace base64 audio with per-sutra MP3s on R2 (vault source: `_anant_vault/attachments/Audio/Ashtadhyayi/`)
 
 ### Bhattikavya panel
 - Nav: child of **Books** sub-tree; type `'bhattikavya-panel'`
@@ -402,10 +425,48 @@ When adding a new book (e.g. Ramayanam), add it as a child of `books` sub-tree.
 - All three popups (`.pada-matrix`, `.gana-matrix`, `.bk-matrix`) have `max-height: calc(100dvh - var(--bar-h) - 16px)` + `overflow-y: auto` — scroll when taller than viewport
 - `@media (max-width: 480px)`: `.pm-td-label` 88px, `.pm-th-corner` 88px, `.pm-th`/`.pm-cell` 52px — total pada-matrix ≈296px (fits 360px phone); `.bk-matrix .pm-cell` 42px — 7 cols ≈294px
 
+### Ramayanam panel
+- Nav: child of **Books** sub-tree; type `'ramayanam-panel'`
+- Panel: `#panel-ramayanam`; URL: `?book=ramayanam&kanda=N&sarga=N`
+- Data: `PRIVATE_BASE/ramayanam/{kanda}.{sarga}.json` — per-sarga JSON files on R2
+- Meta: `PRIVATE_BASE/ramayanam/meta.json` — kanda names, sarga counts, ready counts
+- Search: `PRIVATE_BASE/ramayanam/search.json` — full-text search index (all kandas)
+- **7 kandas**: बालकाण्ड (77), अयोध्याकाण्ड (119), अरण्यकाण्ड (75+1), किष्किन्धाकाण्ड (67), सुन्दरकाण्ड (68), युद्धकाण्ड (128), उत्तरकाण्ड (111+2) = 645 sargas, ~23,594 shlokas
+- `KANDA_READY` in rebuild script controls which sargas are included in search.json
+- **Prakshipta sargas**: Aranya 56_1, Uttara 59_1, 59_2 — displayed as "56·1", "59·1", "59·2" pills with `.prakshipta` class
+- **Audio**: `hasAudio = kanda <= 6` — kandas 1–6 have per-shloka MP3s; Uttarakanda shows "audio coming soon" badge
+- Audio files: `PRIVATE_BASE/ramayanam_audio/{kanda_dir}/sarga_{NNN}/{NNN}.mp3`
+- **Autoplay**: per-sarga sequential playback with `.ram-playing` highlight
+- **Favorites**: `♡` marker in shloka JSON; `getRamFavs()`/`setRamFavs()` via localStorage
+- **Edit mode** (local only): inline text editing with export; `getRamEdits()`/`setRamEdits()`
+
+**Rebuild pipeline** (`paniniyam-private/scripts/rebuild_ramayanam.py`):
+- Source: `_anant_vault/Books/Valmiki-moolam/_Valmiki-Ramayanam_combined.md`
+- Parses `<!-- kandaः X -->`, `<!-- sarga:N -->` markers, extracts shlokas by `॥ N ॥` pattern
+- Outputs per-sarga JSON + meta.json + search.json to R2 (`paniniyam-private` bucket)
+- Usage: `python3 scripts/rebuild_ramayanam.py 1:1-10` (kanda:sarga-range), `7:59_1` (sub-sarga)
+- `--dry-run` flag: parse + show stats without uploading
+
+**Split workflow** (combined → individual pages):
+- Split script creates `page_NNNN.md` files with `![[Valmiki_Ramayanam_english.pdf#page=N]]` embeds
+- PDF embeds are NEVER added to the combined file — only to individual page files
+- Workflow: edit combined → split → rebuild specific sargas → upload to R2
+
+### Ramayanam lineage chart
+- URL: `?book=ramayanam&view=lineage&tab=rama` or `&tab=sita`
+- "Lineage" pill at kanda level (after उत्तर), class `.lineage-pill`
+- Two sub-tabs: रामवंशः (इक्ष्वाकुवंशः) and सीतावंशः (जनकवंशः)
+- Pure HTML/CSS family tree — no Mermaid.js dependency
+- `_ramaLineage()` / `_sitaLineage()` — static data arrays from बालकाण्ड sargas 70–71
+- `renderLineageTree(which)` — builds vertical chain + branch with connectors
+- All text uses `dev-text` / `_devText` pattern for script switching
+- Marriage table on Rama's tab (4 marriages)
+- CSS classes: `.lineage-tree`, `.lineage-card`, `.lineage-connector`, `.lineage-branch`
+
 ### Cache busting
 - `index.html` loads `app.js?v=N` and `style.css?v=N`
 - Bump `N` in both tags on every push with user-visible changes
-- Current: `app.js?v=317`, `style.css?v=181`
+- Current: `app.js?v=341`, `style.css?v=196`
 
 ## Fonts
 - **Vesper Libre** — Sanskrit / Devanagari text (sutra text, commentary, meta block, nav labels)
@@ -495,7 +556,8 @@ cp -r visuals/prakaranas private/visuals/
 | Pravachanam anvaya | Already mined — needs UI | 🔜 Pending |
 | Sutra SVG diagrams (per sutra) | Owner's Excalidraw vault (114 sutras so far) | 🔄 Content in progress (UI pending) |
 | YouTube video embeds per sutra | Owner's YouTube channel | 🔄 Content in progress |
-| Ramayanam audio player | 21,076 files on R2 across 6 kandas — no UI yet | 🔜 Pending |
+| Ramayanam shloka reader + audio | 7 kandas, 645 sargas, ~23,594 shlokas; audio for kandas 1–6 (21,076 files) | ✅ Live |
+| Ramayanam lineage chart | Ikshvaku + Janaka dynasties (बालकाण्ड sargas 70–71), pure HTML/CSS | ✅ Live |
 | OCR-digitized books | Kashika (owner's OCR), Pravachanam, Jingyasu Prathamavrutti | 🔜 Phase 6 |
 
 ### Excalidraw / Obsidian Integration (decided)
@@ -547,9 +609,11 @@ All 6 kandas (21,076 files) compressed (mono 11kHz VBR ~29kbps) and uploaded to 
 - **Combined file**: `_anant_vault/Books/Valmiki-moolam/_Valmiki-Ramayanam_combined.md` — clean proofreading text
 - **Combiner script**: `_anant_vault/Books/Valmiki-moolam/combine_pages.py` — strips callout syntax, HTML headers, PDF embeds, YAML frontmatter; extracts kanda/sarga markers from headers and colophons
 - **Output format**: plain shlokas with `<!-- kanda: X -->` / `# काण्ड`, `<!-- sarga: N -->` / `## title`, `<!-- page: NNNN -->` breadcrumbs
-- **7 kandas**: बालकाण्ड (76), अयोध्याकाण्ड (119), अरण्यकाण्ड (74), किष्किन्धाकाण्ड (67), सुन्दरकाण्ड (68), युद्धकाण्ड (128), उत्तरकाण्ड (111)
-- **Sarga detection caveat**: OCR garbles ordinals in sarga titles (`Us: सर्गः`, `TACT: सर्गः`), so ~482 of ~545 sargas auto-detected; remaining need manual review
-- **OCR artifacts**: English word intrusions (`UAT`, `Wa`, `aden`), `९` for `१` in shloka numbers, garbled colophon ordinals — all preserved for manual proofreading
+- **7 kandas**: बालकाण्ड (77), अयोध्याकाण्ड (119), अरण्यकाण्ड (75+1 prakshipta), किष्किन्धाकाण्ड (67), सुन्दरकाण्ड (68), युद्धकाण्ड (128), उत्तरकाण्ड (111+2 prakshipta) = 645 sargas
+- **Markers**: `<!-- kandaः बालकाण्ड -->`, `<!-- sarga:N -->` (also `<!-- sarga:56_1 -->` for prakshipta), `<!-- page_NNNN -->`
+- **Sarga ending format**: `### इत्यार्षे श्रीमद्रामायणे वाल्मीकीये आदिकाव्ये {काण्डे} {ordinal} सर्गः॥ N॥`
+- **Shloka format**: `॥ N ॥` with Devanagari digits (not Arabic) for shloka numbers
+- **OCR artifacts**: some garbled ordinals in sarga endings, English word intrusions — ongoing manual proofreading
 - **Re-run**: `cd _anant_vault/Books/Valmiki-moolam && python3 combine_pages.py` after editing page files
 
 ### Animated Teaching Engine (Manim project)
@@ -580,6 +644,6 @@ Phase 3   🔄 Sutra SVG diagrams in reader (114 exist, UI pending) + YouTube vi
 Phase 3.x ✅ First commentary tab blank bug fixed; PV tab default fixed; dhatu search navigation fixed
 Phase 4   🔜 Owner's English meanings per sutra; Pravachanam anvaya UI
 Phase 4.5 🔜 अन्वेषण (Research) panel — full-text commentary search + sutra cross-reference index
-Phase 5   🔜 Ramayanam audio player UI (21,076 files already on R2)
+Phase 5   ✅ Ramayanam panel — 7 kandas, 645 sargas, ~23,594 shlokas; audio for kandas 1–6; lineage chart; prakshipta sargas
 Phase 6   🔜 Owner's OCR books: Kashika Vritti, Pravachanam full text, Jingyasu Prathamavrutti
 ```
