@@ -3701,8 +3701,9 @@ table.commentary-md-table thead tr {
 }
 .ram-sarga-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 12px;
+  gap: 4px 12px;
   padding: 4px 8px 8px;
   border-bottom: 2px solid var(--accent);
   margin-bottom: 8px;
@@ -3716,6 +3717,14 @@ table.commentary-md-table thead tr {
 .ram-sarga-count {
   font-size: .82em;
   color: var(--muted);
+}
+.ram-sarga-desc {
+  width: 100%;
+  font-size: .82em;
+  color: var(--muted);
+  font-style: italic;
+  line-height: 1.4;
+  margin-top: 2px;
 }
 .ram-autoplay-btn {
   margin-left: auto;

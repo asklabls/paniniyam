@@ -11204,6 +11204,7 @@ async function playParCardAt(idx, autoBtn) {
 // ── Ramayanam panel ──────────────────────────────────────────────────────────
 let ramMeta = null;
 let ramCache = {};
+let ramSargaTitles = null;
 let ramMeaningCache = {};
 let ramAudioCache = {};
 let currentRamAudio = null;
@@ -11743,6 +11744,21 @@ async function showRamayanamSarga(kanda, sarga) {
   const realCount = shlokas.filter(s => !s.c && !s.start && s.n > 0).length;
   hCount.textContent = `${realCount} ślokās`;
   header.appendChild(hCount);
+
+  // English sarga description
+  if (!ramSargaTitles) {
+    try {
+      const r = await fetch(`${PRIVATE_BASE}/ramayanam/sarga_titles.json`);
+      if (r.ok) ramSargaTitles = await r.json();
+    } catch (_) {}
+  }
+  const engTitle = ramSargaTitles?.[`${kanda}.${sarga}`];
+  if (engTitle) {
+    const hDesc = document.createElement('div');
+    hDesc.className = 'ram-sarga-desc';
+    hDesc.textContent = engTitle;
+    header.appendChild(hDesc);
+  }
 
   // Audio availability flag
   const hasAudio = kanda <= 6;
