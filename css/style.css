@@ -3713,10 +3713,10 @@ table.commentary-md-table thead tr {
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  width: 46px;
+  width: 52px;
   flex-shrink: 0;
   overflow-y: auto;
-  padding: 6px 4px 60px;
+  padding: 6px 10px 60px 6px;
   border-left: 1px solid var(--border);
   background: var(--bg);
   scrollbar-width: thin;
