@@ -11288,69 +11288,95 @@ async function showRamayanamPanel(kanda, sarga) {
     nav.appendChild(kandaPills);
     panel._kandaPills = kandaPills;
 
-    // Sarga pills container
+    // Sarga pills container (mobile fallback, hidden on desktop)
     const sargaPills = document.createElement('div');
     sargaPills.className = 'ram-sarga-pills';
     nav.appendChild(sargaPills);
     panel._sargaPills = sargaPills;
+
+    // Body wrapper: content + right sidebar
+    const body = document.createElement('div');
+    body.className = 'ram-body';
 
     // Content area
     const content = document.createElement('div');
     content.className = 'ram-content';
     panel._content = content;
 
+    // Right sidebar for sarga pills (desktop)
+    const sidebar = document.createElement('div');
+    sidebar.className = 'ram-sidebar';
+    panel._sidebar = sidebar;
+
+    body.appendChild(content);
+    body.appendChild(sidebar);
+
     panel.appendChild(nav);
-    panel.appendChild(content);
+    panel.appendChild(body);
   }
 
   // Update active kanda
   panel._kandaPills.querySelectorAll('.ram-kanda-pill').forEach(p => {
     p.classList.toggle('active', +p.dataset.kanda === kanda);
   });
+  // Restore sidebar visibility (may have been hidden by lineage view)
+  if (panel._sidebar) panel._sidebar.style.display = '';
+  if (panel._sargaPills) panel._sargaPills.style.display = '';
 
-  // Build sarga pills for this kanda
+  // Build sarga pills for this kanda (into both mobile nav and desktop sidebar)
   const kandaMeta = meta.kandas[kanda - 1];
   const sargaPills = panel._sargaPills;
+  const sidebar = panel._sidebar;
   sargaPills.innerHTML = '';
+  sidebar.innerHTML = '';
+
+  // Helper: create a sarga pill and append to both containers
+  function addSargaPill(label, sargaVal, extra) {
+    for (const container of [sargaPills, sidebar]) {
+      const pill = document.createElement('button');
+      pill.className = 'ram-sarga-pill';
+      if (container === sidebar) {
+        Object.assign(pill.style, { width: '32px', height: '32px', minWidth: '32px', minHeight: '32px', borderRadius: '50%', padding: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '.75em', boxSizing: 'border-box', flexShrink: '0', appearance: 'none', WebkitAppearance: 'none' });
+      }
+      pill.textContent = label;
+      pill.dataset.sarga = sargaVal;
+      if (extra) { if (extra.className) pill.classList.add(...extra.className.split(' ')); if (extra.title) pill.title = extra.title; }
+      pill.addEventListener('click', () => showRamayanamSarga(kanda, sargaVal));
+      container.appendChild(pill);
+    }
+  }
+
+  // Sidebar label
+  const sidebarLabel = document.createElement('div');
+  sidebarLabel.className = 'ram-sidebar-label dev-text';
+  sidebarLabel._devText = 'सर्गः';
+  sidebarLabel.textContent = translit('सर्गः');
+  sidebar.appendChild(sidebarLabel);
+
+  // ♡ Favorites pill first (top of sidebar, start of mobile pills)
+  for (const container of [sargaPills, sidebar]) {
+    const favPill = document.createElement('button');
+    favPill.className = 'ram-sarga-pill ram-fav-pill';
+    favPill.textContent = 'fav';
+    favPill.title = 'प्रिय श्लोकाः';
+    favPill.addEventListener('click', () => showRamayanamFavs(kanda));
+    container.appendChild(favPill);
+  }
+
   for (let s = 1; s <= kandaMeta.sargas; s++) {
-    const pill = document.createElement('button');
-    pill.className = 'ram-sarga-pill';
-    pill.textContent = s;
-    pill.dataset.sarga = s;
-    if (s <= kandaMeta.ready) pill.classList.add('proofread');
-    pill.addEventListener('click', () => showRamayanamSarga(kanda, s));
-    sargaPills.appendChild(pill);
+    const extra = s <= kandaMeta.ready ? { className: 'proofread' } : null;
+    addSargaPill(s, s, extra);
     // Aranyakanda prakshipta sarga after 56
     if (kanda === 3 && s === 56) {
-      const ps = document.createElement('button');
-      ps.className = 'ram-sarga-pill proofread prakshipta';
-      ps.textContent = '56·1';
-      ps.dataset.sarga = '56_1';
-      ps.title = 'प्रक्षिप्तः सर्गः';
-      ps.addEventListener('click', () => showRamayanamSarga(kanda, '56_1'));
-      sargaPills.appendChild(ps);
+      addSargaPill('56·1', '56_1', { className: 'proofread prakshipta', title: 'प्रक्षिप्तः सर्गः' });
     }
     // Uttarakanda prakshipta sargas after 59
     if (kanda === 7 && s === 59) {
       for (const sub of ['59_1', '59_2']) {
-        const ps = document.createElement('button');
-        ps.className = 'ram-sarga-pill proofread prakshipta';
-        ps.textContent = sub.replace('_', '·');
-        ps.dataset.sarga = sub;
-        ps.title = 'प्रक्षिप्तः सर्गः';
-        ps.addEventListener('click', () => showRamayanamSarga(kanda, sub));
-        sargaPills.appendChild(ps);
+        addSargaPill(sub.replace('_', '·'), sub, { className: 'proofread prakshipta', title: 'प्रक्षिप्तः सर्गः' });
       }
     }
   }
-
-  // ♡ Favorites pill at the end
-  const favPill = document.createElement('button');
-  favPill.className = 'ram-sarga-pill ram-fav-pill';
-  favPill.textContent = 'fav';
-  favPill.title = 'प्रिय श्लोकाः';
-  favPill.addEventListener('click', () => showRamayanamFavs(kanda));
-  sargaPills.appendChild(favPill);
 
   await showRamayanamSarga(kanda, sarga);
 }
@@ -11370,10 +11396,13 @@ async function showRamayanamFavs(kanda) {
   const content = panel._content;
   content.innerHTML = '';
 
-  // Mark fav pill active
-  panel._sargaPills.querySelectorAll('.ram-sarga-pill').forEach(p => {
-    p.classList.toggle('active', p.classList.contains('ram-fav-pill'));
-  });
+  // Mark fav pill active (both mobile nav and desktop sidebar)
+  for (const container of [panel._sargaPills, panel._sidebar]) {
+    if (!container) continue;
+    container.querySelectorAll('.ram-sarga-pill').forEach(p => {
+      p.classList.toggle('active', p.classList.contains('ram-fav-pill'));
+    });
+  }
 
   const allFavs = await loadRamFavs();
   const favs = allFavs.filter(f => f.k === kanda);
@@ -11456,9 +11485,11 @@ function showRamayanamLineage(tab) {
     p.classList.toggle('active', p.dataset.kanda === 'lineage');
   });
 
-  // Show sub-pills: Rama / Sita
+  // Hide sidebar and show sub-pills: Rama / Sita
+  if (panel._sidebar) panel._sidebar.style.display = 'none';
   const sargaPills = panel._sargaPills;
   sargaPills.innerHTML = '';
+  sargaPills.style.display = '';
   for (const t of [{id: 'rama', label: 'रामवंशः (इक्ष्वाकुवंशः)'}, {id: 'sita', label: 'सीतावंशः (जनकवंशः)'}]) {
     const pill = document.createElement('button');
     pill.className = 'ram-sarga-pill proofread dev-text';
@@ -11691,10 +11722,25 @@ async function showRamayanamSarga(kanda, sarga) {
   const meta = await loadRamMeta();
   const kandaMeta = meta.kandas[kanda - 1];
 
-  // Mark active sarga pill
-  panel._sargaPills.querySelectorAll('.ram-sarga-pill').forEach(p => {
-    p.classList.toggle('active', p.dataset.sarga === String(sarga));
-  });
+  // Mark active sarga pill (both mobile nav and desktop sidebar)
+  const sStr = String(sarga);
+  for (const container of [panel._sargaPills, panel._sidebar]) {
+    if (!container) continue;
+    container.querySelectorAll('.ram-sarga-pill').forEach(p => {
+      const isActive = p.dataset.sarga === sStr;
+      p.classList.toggle('active', isActive);
+      if (p.closest('.ram-sidebar')) {
+        const cs = getComputedStyle(document.documentElement);
+        const bg = cs.getPropertyValue('--bar-bg').trim() || cs.getPropertyValue('--bar').trim() || '#333';
+        Object.assign(p.style, { background: isActive ? bg : '', color: isActive ? '#fff' : '', borderColor: isActive ? bg : '' });
+      }
+    });
+  }
+  // Scroll active pill into view in sidebar
+  if (panel._sidebar) {
+    const activePill = panel._sidebar.querySelector('.ram-sarga-pill.active');
+    if (activePill) activePill.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
 
   // Update URL
   history.replaceState({}, '', `?book=ramayanam&kanda=${kanda}&sarga=${sarga}`);
