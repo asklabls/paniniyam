@@ -11489,7 +11489,7 @@ function showRamayanamLineage(tab) {
   if (panel._sidebar) panel._sidebar.style.display = 'none';
   const sargaPills = panel._sargaPills;
   sargaPills.innerHTML = '';
-  sargaPills.style.display = '';
+  sargaPills.style.display = 'flex';
   for (const t of [{id: 'rama', label: 'रामवंशः (इक्ष्वाकुवंशः)'}, {id: 'sita', label: 'सीतावंशः (जनकवंशः)'}]) {
     const pill = document.createElement('button');
     pill.className = 'ram-sarga-pill proofread dev-text';
