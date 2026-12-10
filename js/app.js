@@ -11498,14 +11498,6 @@ function showRamayanamLineage(tab) {
   sargaPills.innerHTML = '';
   sargaPills.style.display = 'flex';
 
-  // Header label
-  const hdrLabel = document.createElement('div');
-  hdrLabel.className = 'ram-sidebar-label dev-text';
-  hdrLabel._devText = 'प्रसिद्ध भागाः';
-  hdrLabel.textContent = translit('प्रसिद्ध भागाः');
-  hdrLabel.style.cssText = 'width:100%;text-align:center;margin-bottom:6px;font-size:.8em;opacity:.7;';
-  sargaPills.appendChild(hdrLabel);
-
   const LINEAGE_TABS = [
     {id: 'rama', label: 'इक्ष्वाकुवंशः'},
     {id: 'sita', label: 'जनकवंशः'},
