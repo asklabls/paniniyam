@@ -11285,7 +11285,9 @@ async function showRamayanamPanel(kanda, sarga) {
     // Lineage pill (special, after kandas)
     const lineagePill = document.createElement('button');
     lineagePill.className = 'ram-kanda-pill lineage-pill';
-    lineagePill.textContent = 'Lineage';
+    lineagePill.textContent = translit('प्रसिद्ध भागाः');
+    lineagePill.className = 'ram-kanda-pill lineage-pill dev-text';
+    lineagePill._devText = 'प्रसिद्ध भागाः';
     lineagePill.dataset.kanda = 'lineage';
     lineagePill.addEventListener('click', () => showRamayanamLineage());
     kandaPills.appendChild(lineagePill);
@@ -11490,22 +11492,44 @@ function showRamayanamLineage(tab) {
     p.classList.toggle('active', p.dataset.kanda === 'lineage');
   });
 
-  // Hide sidebar and show sub-pills: Rama / Sita
+  // Hide sidebar and show sub-pills
   if (panel._sidebar) panel._sidebar.style.display = 'none';
   const sargaPills = panel._sargaPills;
   sargaPills.innerHTML = '';
   sargaPills.style.display = 'flex';
-  for (const t of [{id: 'rama', label: 'रामवंशः (इक्ष्वाकुवंशः)'}, {id: 'sita', label: 'सीतावंशः (जनकवंशः)'}]) {
+
+  // Header label
+  const hdrLabel = document.createElement('div');
+  hdrLabel.className = 'ram-sidebar-label dev-text';
+  hdrLabel._devText = 'प्रसिद्ध भागाः';
+  hdrLabel.textContent = translit('प्रसिद्ध भागाः');
+  hdrLabel.style.cssText = 'width:100%;text-align:center;margin-bottom:6px;font-size:.8em;opacity:.7;';
+  sargaPills.appendChild(hdrLabel);
+
+  const LINEAGE_TABS = [
+    {id: 'rama', label: 'इक्ष्वाकुवंशः'},
+    {id: 'sita', label: 'जनकवंशः'},
+    {id: 'adityahridayam', label: 'आदित्यहृदयम्'},
+    {id: 'tara', label: 'तारा स्तुतिः'},
+    {id: 'vibhishana', label: 'विभीषण स्तुतिः'},
+    {id: 'mandodari', label: 'मन्दोदरी स्तुतिः'},
+  ];
+  for (const t of LINEAGE_TABS) {
     const pill = document.createElement('button');
     pill.className = 'ram-sarga-pill proofread dev-text';
     pill._devText = t.label;
     pill.textContent = translit(t.label);
     pill.dataset.sarga = t.id;
-    pill.addEventListener('click', () => renderLineageTree(t.id));
+    pill.addEventListener('click', () => {
+      if (t.id === 'rama' || t.id === 'sita') renderLineageTree(t.id);
+      else renderPrasiddhaBhaga(t.id);
+    });
     sargaPills.appendChild(pill);
   }
 
-  renderLineageTree(tab || 'rama');
+  const chosen = tab || 'rama';
+  if (chosen === 'rama' || chosen === 'sita') renderLineageTree(chosen);
+  else renderPrasiddhaBhaga(chosen);
 }
 
 function _lNode(name, iast, note, highlight) {
@@ -11715,6 +11739,22 @@ function _sitaLineage() {
     ],
     marriages: null,
   };
+}
+
+const PRASIDDHA_BHAGA_MAP = {
+  adityahridayam: {kanda: 6, sarga: 105, title: 'आदित्यहृदयम्', source: 'युद्धकाण्ड सर्ग १०५'},
+  tara: {kanda: 4, sarga: 24, title: 'तारा स्तुतिः', source: 'किष्किन्धाकाण्ड सर्ग २४'},
+  vibhishana: {kanda: 6, sarga: 17, title: 'विभीषण स्तुतिः', source: 'युद्धकाण्ड सर्ग १७'},
+  mandodari: {kanda: 6, sarga: 111, title: 'मन्दोदरी स्तुतिः', source: 'युद्धकाण्ड सर्ग १११'},
+};
+
+async function renderPrasiddhaBhaga(id) {
+  const info = PRASIDDHA_BHAGA_MAP[id];
+  if (!info) return;
+  // Reuse the full Ramayanam sarga renderer
+  await showRamayanamSarga(info.kanda, info.sarga);
+  // Update URL to preserve the prasiddha tab context
+  history.replaceState({}, '', `?book=ramayanam&view=lineage&tab=${id}`);
 }
 
 async function showRamayanamSarga(kanda, sarga) {
