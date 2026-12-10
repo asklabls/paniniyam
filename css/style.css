@@ -3761,6 +3761,7 @@ table.commentary-md-table thead tr {
 @media (min-width: 601px) {
   .ram-sidebar { display: flex; }
   .ram-nav .ram-sarga-pills { display: none; }
+  .ram-nav .par-pada-pills { display: flex; }
 }
 .ram-sarga-header {
   display: flex;

@@ -42,6 +42,7 @@ const BOOKS = [
   { id: 'books', devName: 'Books', engName: 'Books', type: 'sub-tree', icon: 'Books',
     pages: [
       { id: 'ramayanam',       devName: 'रामायणम्',         engName: 'Rāmāyaṇam',         type: 'ramayanam-panel'         },
+      { id: 'mahabharatam',   devName: 'महाभारतम्',        engName: 'Mahābhāratam',       type: 'mahabharatam-panel'      },
       { id: 'bhattikavya',    devName: 'भट्टिकाव्यम्',    engName: 'Bhaṭṭikāvya',       type: 'bhattikavya-panel'       },
       { id: 'anuvada-prarambhik', devName: 'रचनानुवाद-१', engName: 'Anuvāda Pārambhik', type: 'anuvada-panel' },
       { id: 'rupavatarah',    devName: 'रूपावतारः',        engName: 'Rūpāvatāraḥ',       type: 'rupavatarah-panel'       },
@@ -433,6 +434,7 @@ const $panelShabdarupavali    = document.getElementById('panel-shabdarupavali');
 const $panelAnuvada           = document.getElementById('panel-anuvada');
 const $panelParayanam         = document.getElementById('panel-parayanam');
 const $panelRamayanam         = document.getElementById('panel-ramayanam');
+const $panelMahabharatam      = document.getElementById('panel-mahabharatam');
 const $panelSambhashana       = document.getElementById('panel-sambhashana');
 const $panelNamarupa          = document.getElementById('panel-namarupa');
 const $panelTranslit          = document.getElementById('panel-translit');
@@ -856,6 +858,7 @@ function showPanel(name) {
   $panelAnuvada.style.display           = name === 'anuvada'           ? '' : 'none';
   $panelParayanam.style.display          = name === 'parayanam'          ? '' : 'none';
   $panelRamayanam.style.display         = name === 'ramayanam'         ? '' : 'none';
+  $panelMahabharatam.style.display      = name === 'mahabharatam'      ? '' : 'none';
   const _ramExp = document.getElementById('btn-ram-export');
   const _ramExpEdits = document.getElementById('btn-ram-export-edits');
   if (_ramExp) _ramExp.style.display = name === 'ramayanam' ? '' : 'none';
@@ -2750,6 +2753,8 @@ function buildBookEntry(book, nested = false) {
         clickFn = () => { closeDrawer(); showShabdarupavali(); };
       } else if (page.type === 'ramayanam-panel') {
         clickFn = () => { closeDrawer(); showRamayanamPanel(1, 1); };
+      } else if (page.type === 'mahabharatam-panel') {
+        clickFn = () => { closeDrawer(); showMahabharatamPanel(1, 1); };
       } else if (page.type === 'anuvada-panel') {
         clickFn = () => { closeDrawer(); showAnuvadaPanel(1); };
       } else if (page.type === 'shabda-browser') {
@@ -11048,7 +11053,7 @@ function showParayanam(a, p) {
 
   // Pada pills (like sarga pills) — align with adhyaya pills
   const padaRow = document.createElement('div');
-  padaRow.className = 'ram-sarga-pills';
+  padaRow.className = 'ram-sarga-pills par-pada-pills';
   // Invisible spacer matching the "अध्यायः —" label width
   const padaSpacer = document.createElement('span');
   padaSpacer.style.cssText = 'font-family: var(--font-dev); font-size: .85em; margin-right: 4px; visibility: hidden;';
@@ -12279,6 +12284,301 @@ async function playRamShloka(kanda, sarga, audioName, btn, kandaDir, sargaDir) {
   }
 }
 
+// ── Mahabharatam panel ──────────────────────────────────────────────────────
+let mbhMeta = null;
+let mbhCache = {};
+
+async function loadMbhMeta() {
+  if (mbhMeta) return mbhMeta;
+  const res = await fetch(`${PRIVATE_BASE}/mahabharatam/meta.json`);
+  mbhMeta = await res.json();
+  return mbhMeta;
+}
+
+// Favorites (localStorage)
+const MBH_FAV_KEY = 'mbh_favorites';
+function getMbhFavs() {
+  try { return new Set(JSON.parse(localStorage.getItem(MBH_FAV_KEY) || '[]')); }
+  catch (_) { return new Set(); }
+}
+function saveMbhFavs(set) {
+  localStorage.setItem(MBH_FAV_KEY, JSON.stringify([...set]));
+}
+function mbhFavId(parva, adh, n) { return `${parva}.${adh}.${n}`; }
+let mbhFavFilterActive = false;
+
+async function showMahabharatamPanel(parva, adhyaya) {
+  parva = parva || 1;
+  adhyaya = adhyaya || 1;
+  showPanel('mahabharatam');
+  const panel = $panelMahabharatam;
+
+  const meta = await loadMbhMeta();
+
+  if (!panel._built) {
+    panel._built = true;
+    panel.innerHTML = '';
+
+    // Nav header
+    const nav = document.createElement('div');
+    nav.className = 'ram-nav';
+
+    // Title
+    const title = document.createElement('div');
+    title.className = 'ram-title dev-text';
+    title._devText = 'श्रीमहाभारतम्';
+    title.textContent = translit('श्रीमहाभारतम्');
+    nav.appendChild(title);
+
+    // Parva pills (reuse kanda pill styles)
+    const parvaPills = document.createElement('div');
+    parvaPills.className = 'ram-kanda-pills';
+    for (const p of meta.parvas) {
+      const pill = document.createElement('button');
+      pill.className = 'ram-kanda-pill dev-text';
+      pill._devText = p.short;
+      pill.textContent = translit(p.short);
+      pill.dataset.parva = p.num;
+      pill.addEventListener('click', () => showMahabharatamPanel(p.num, 1));
+      parvaPills.appendChild(pill);
+    }
+    nav.appendChild(parvaPills);
+    panel._parvaPills = parvaPills;
+
+    // Adhyaya pills container (mobile fallback, hidden on desktop)
+    const adhPills = document.createElement('div');
+    adhPills.className = 'ram-sarga-pills';
+    nav.appendChild(adhPills);
+    panel._adhPills = adhPills;
+
+    // Body wrapper: content + right sidebar
+    const body = document.createElement('div');
+    body.className = 'ram-body';
+
+    // Content area
+    const content = document.createElement('div');
+    content.className = 'ram-content';
+    panel._content = content;
+
+    // Right sidebar for adhyaya pills (desktop)
+    const sidebar = document.createElement('div');
+    sidebar.className = 'ram-sidebar';
+    panel._sidebar = sidebar;
+
+    body.appendChild(content);
+    body.appendChild(sidebar);
+
+    panel.appendChild(nav);
+    panel.appendChild(body);
+  }
+
+  // Update active parva pill
+  panel._parvaPills.querySelectorAll('.ram-kanda-pill').forEach(p => {
+    p.classList.toggle('active', +p.dataset.parva === parva);
+  });
+  if (panel._sidebar) panel._sidebar.style.display = '';
+  if (panel._adhPills) panel._adhPills.style.display = '';
+
+  // Build adhyaya pills
+  const parvaMeta = meta.parvas[parva - 1];
+  const adhPills = panel._adhPills;
+  const sidebar = panel._sidebar;
+  adhPills.innerHTML = '';
+  sidebar.innerHTML = '';
+
+  function addAdhPill(label, adhVal, extra) {
+    for (const container of [adhPills, sidebar]) {
+      const pill = document.createElement('button');
+      pill.className = 'ram-sarga-pill';
+      if (container === sidebar) {
+        Object.assign(pill.style, { width: '32px', height: '32px', minWidth: '32px', minHeight: '32px', borderRadius: '50%', padding: '0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '.75em', boxSizing: 'border-box', flexShrink: '0', appearance: 'none', WebkitAppearance: 'none' });
+      }
+      pill.textContent = label;
+      pill.dataset.adh = adhVal;
+      if (extra?.className) pill.classList.add(...extra.className.split(' '));
+      pill.addEventListener('click', () => showMahabharatamAdhyaya(parva, adhVal));
+      container.appendChild(pill);
+    }
+  }
+
+  // Sidebar label
+  const sidebarLabel = document.createElement('div');
+  sidebarLabel.className = 'ram-sidebar-label dev-text';
+  sidebarLabel._devText = 'अध्यायः';
+  sidebarLabel.textContent = translit('अध्यायः');
+  sidebar.appendChild(sidebarLabel);
+
+  for (let a = 1; a <= parvaMeta.adhyayas; a++) {
+    const extra = a <= parvaMeta.ready ? { className: 'proofread' } : null;
+    addAdhPill(a, a, extra);
+  }
+
+  await showMahabharatamAdhyaya(parva, adhyaya);
+}
+
+
+async function showMahabharatamAdhyaya(parva, adhyaya) {
+  const panel = $panelMahabharatam;
+  const content = panel._content;
+  const meta = await loadMbhMeta();
+  const parvaMeta = meta.parvas[parva - 1];
+
+  // Mark active adhyaya pill
+  const aStr = String(adhyaya);
+  for (const container of [panel._adhPills, panel._sidebar]) {
+    if (!container) continue;
+    container.querySelectorAll('.ram-sarga-pill').forEach(p => {
+      const isActive = p.dataset.adh === aStr;
+      p.classList.toggle('active', isActive);
+      if (p.closest('.ram-sidebar')) {
+        const cs = getComputedStyle(document.documentElement);
+        const bg = cs.getPropertyValue('--bar-bg').trim() || cs.getPropertyValue('--bar').trim() || '#333';
+        Object.assign(p.style, { background: isActive ? bg : '', color: isActive ? '#fff' : '', borderColor: isActive ? bg : '' });
+      }
+    });
+  }
+  if (panel._sidebar) {
+    const activePill = panel._sidebar.querySelector('.ram-sarga-pill.active');
+    if (activePill) activePill.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  // Update URL
+  history.replaceState({}, '', `?book=mahabharatam&parva=${parva}&adhyaya=${adhyaya}`);
+
+  content.innerHTML = '<div class="loading-inline">…</div>';
+  content.scrollTop = 0;
+
+  // Load adhyaya data
+  const key = `${parva}.${adhyaya}`;
+  if (!mbhCache[key]) {
+    try {
+      const res = await fetch(`${PRIVATE_BASE}/mahabharatam/${key}.json`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      mbhCache[key] = await res.json();
+    } catch (_) {
+      content.innerHTML = '<div class="ram-coming-soon dev-text">शीघ्रमेव आगमिष्यति… (coming soon)</div>';
+      return;
+    }
+  }
+
+  const shlokas = mbhCache[key];
+  content.innerHTML = '';
+
+  // Adhyaya header
+  // Find sub-parva title for this adhyaya
+  let adhTitle = '';
+  if (parvaMeta.sub_parvas) {
+    for (let i = parvaMeta.sub_parvas.length - 1; i >= 0; i--) {
+      if (parvaMeta.sub_parvas[i].start <= adhyaya) {
+        adhTitle = parvaMeta.sub_parvas[i].name;
+        break;
+      }
+    }
+  }
+
+  const header = document.createElement('div');
+  header.className = 'ram-sarga-header';
+  const hTitle = document.createElement('span');
+  hTitle.className = 'ram-sarga-title dev-text';
+  const titleText = `${parvaMeta.name} — अध्यायः ${adhyaya}`;
+  hTitle._devText = titleText;
+  hTitle.textContent = translit(titleText);
+  header.appendChild(hTitle);
+
+  const realCount = shlokas.filter(s => !s.c && s.n > 0).length;
+  const hCount = document.createElement('span');
+  hCount.className = 'ram-sarga-count';
+  hCount.textContent = `${realCount} ślokās`;
+  header.appendChild(hCount);
+
+  if (adhTitle) {
+    const hDesc = document.createElement('div');
+    hDesc.className = 'ram-sarga-desc dev-text';
+    hDesc._devText = adhTitle;
+    hDesc.textContent = translit(adhTitle);
+    header.appendChild(hDesc);
+  }
+
+  // Favorites filter toggle
+  const favFilter = document.createElement('button');
+  favFilter.className = 'ram-fav-filter' + (mbhFavFilterActive ? ' active' : '');
+  favFilter.textContent = mbhFavFilterActive ? '❤️' : '🤍';
+  favFilter.title = 'Show favorites only';
+  favFilter.addEventListener('click', () => {
+    mbhFavFilterActive = !mbhFavFilterActive;
+    favFilter.classList.toggle('active', mbhFavFilterActive);
+    favFilter.textContent = mbhFavFilterActive ? '❤️' : '🤍';
+    const favs = getMbhFavs();
+    content.querySelectorAll('.ram-shloka-card').forEach(c => {
+      if (!c._favId) { c.style.display = mbhFavFilterActive ? 'none' : ''; return; }
+      c.style.display = (mbhFavFilterActive && !favs.has(c._favId)) ? 'none' : '';
+    });
+  });
+  header.appendChild(favFilter);
+
+  content.appendChild(header);
+
+  // Shloka cards
+  const favs = getMbhFavs();
+  for (const sh of shlokas) {
+    const card = document.createElement('div');
+    card.className = 'sutra-card ram-shloka-card';
+    if (sh.c) card.classList.add('ram-iti-card');
+
+    const row = document.createElement('div');
+    row.className = 'sutra-row ram-shloka-row';
+
+    // Shloka number
+    const numEl = document.createElement('span');
+    numEl.className = 'sutra-id ram-shloka-num';
+    if (sh.c) {
+      numEl.textContent = '';
+    } else {
+      numEl.textContent = `${parva}.${adhyaya}.${sh.n}`;
+    }
+    row.appendChild(numEl);
+
+    // Shloka text
+    const tSpan = document.createElement('span');
+    tSpan.className = 'sutra-text dev-text';
+    tSpan._devText = sh.t;
+    tSpan.textContent = translit(sh.t);
+    row.appendChild(tSpan);
+
+    // Fav button (for real shlokas only)
+    if (!sh.c && sh.n > 0) {
+      const favId = mbhFavId(parva, adhyaya, sh.n);
+      card._favId = favId;
+      const favBtn = document.createElement('button');
+      favBtn.className = 'ram-fav-btn' + (favs.has(favId) ? ' active' : '');
+      favBtn.textContent = favs.has(favId) ? '❤️' : '🤍';
+      favBtn.addEventListener('click', () => {
+        const f = getMbhFavs();
+        if (f.has(favId)) { f.delete(favId); favBtn.textContent = '🤍'; favBtn.classList.remove('active'); }
+        else { f.add(favId); favBtn.textContent = '❤️'; favBtn.classList.add('active'); }
+        saveMbhFavs(f);
+      });
+      row.appendChild(favBtn);
+    }
+
+    card.appendChild(row);
+    content.appendChild(card);
+  }
+
+  // Prefetch adjacent adhyayas
+  for (const adj of [adhyaya - 1, adhyaya + 1]) {
+    if (adj >= 1 && adj <= parvaMeta.adhyayas) {
+      const adjKey = `${parva}.${adj}`;
+      if (!mbhCache[adjKey]) {
+        fetch(`${PRIVATE_BASE}/mahabharatam/${adjKey}.json`)
+          .then(r => r.ok ? r.json() : null)
+          .then(d => { if (d) mbhCache[adjKey] = d; })
+          .catch(() => {});
+      }
+    }
+  }
+}
+
 // ── Yoga Darshana ─────────────────────────────────────────────────────────────
 function buildYdMatrix() {
   const wrap = document.createElement('div');
@@ -13315,6 +13615,10 @@ async function init() {
           const sParam = parseInt(params.get('sarga')) || 1;
           await showRamayanamPanel(kParam, sParam);
         }
+      } else if (urlBook === 'mahabharatam') {
+        const pParam = parseInt(params.get('parva')) || 1;
+        const aParam = parseInt(params.get('adhyaya')) || 1;
+        await showMahabharatamPanel(pParam, aParam);
       } else if (urlBook === 'anuvada-prarambhik') {
         const exParam = parseInt(params.get('ex')) || 1;
         await showAnuvadaPanel(exParam);
