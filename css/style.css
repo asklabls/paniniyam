@@ -3880,6 +3880,21 @@ table.commentary-md-table thead tr {
 .ram-iti-card {
   opacity: .7;
 }
+.mbh-speaker {
+  display: block;
+  font-size: .85em;
+  opacity: .7;
+  margin-bottom: 4px;
+  font-style: italic;
+}
+.mbh-hindi {
+  padding: 6px 12px 8px 60px;
+  font-size: .88em;
+  opacity: .75;
+  line-height: 1.6;
+  border-top: 1px dashed rgba(0,0,0,.1);
+  margin-top: 6px;
+}
 .ram-coming-soon {
   padding: 60px 20px;
   text-align: center;

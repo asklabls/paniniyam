@@ -7812,8 +7812,9 @@ const SEARCH_SCOPES = [
   { id: 'dhatupatha',  devLabel: 'धातुपाठः'     },
   { id: 'ganapath',    devLabel: 'गणपाठः'       },
   { id: 'unaadi',      devLabel: 'उणादिः'        },
-  { id: 'ramayanam',   devLabel: 'रामायणम्'      },
-  { id: 'sarva',       devLabel: 'सर्वम्'        },
+  { id: 'ramayanam',    devLabel: 'रामायणम्'      },
+  { id: 'mahabharatam', devLabel: 'महाभारतम्'     },
+  { id: 'sarva',        devLabel: 'सर्वम्'        },
 ];
 const SEARCH_CAP = 75;   // max results per book/group
 
@@ -7889,7 +7890,7 @@ function buildSearchScopes() {
       runSearch($searchInput.value);
     });
     allPills.push(btn);
-    if (sc.id === 'sarva' || sc.id === 'ramayanam') row2left.appendChild(btn);
+    if (sc.id === 'sarva' || sc.id === 'ramayanam' || sc.id === 'mahabharatam') row2left.appendChild(btn);
     else row1.appendChild(btn);
   });
 
@@ -8320,6 +8321,31 @@ async function runSearch(raw) {
       $searchDrawerBody.appendChild(more);
     }
 
+  } else if (searchScope === 'mahabharatam') {
+    const mbhData = await loadMbhSearchIndex();
+    if (!mbhData) {
+      const msg = document.createElement('div');
+      msg.className = 'search-drawer-count';
+      msg.textContent = 'Mahabharatam search index not available';
+      $searchDrawerBody.appendChild(msg);
+      return;
+    }
+    const results = searchMahabharatam(mbhData, q);
+    const countEl = document.createElement('div');
+    countEl.className = 'search-drawer-count';
+    countEl.textContent = results.length
+      ? `${results.length} result${results.length !== 1 ? 's' : ''}`
+      : 'No results';
+    $searchDrawerBody.appendChild(countEl);
+    for (const r of results.slice(0, SEARCH_CAP))
+      $searchDrawerBody.appendChild(makeMbhResultItem(r, q));
+    if (results.length > SEARCH_CAP) {
+      const more = document.createElement('div');
+      more.className = 'search-drawer-count';
+      more.textContent = `… and ${results.length - SEARCH_CAP} more — refine your query`;
+      $searchDrawerBody.appendChild(more);
+    }
+
   } else if (searchScope === 'sarva') {
     // Load all books in parallel
     const paribhashaLoader = PRIVATE_BASE
@@ -8328,7 +8354,7 @@ async function runSearch(raw) {
           : fetch(`${PRIVATE_BASE}/paribhasha.json`).then(r => r.json()).then(j => { bookData['paribhasha-search'] = j.sutras || []; return bookData['paribhasha-search']; }).catch(() => null))
       : Promise.resolve(null);
 
-    const [dhatu, gana, unaadi, shiva, vartika, paribhasha, ramSearch] = await Promise.all([
+    const [dhatu, gana, unaadi, shiva, vartika, paribhasha, ramSearch, mbhSearch] = await Promise.all([
       loadData('dhatupatha',   'dhatu/data.txt').catch(() => null),
       loadData('ganapatha',    'ganapath/data.txt').catch(() => null),
       loadData('unaadi',       'unaadi/data.txt').catch(() => null),
@@ -8336,6 +8362,7 @@ async function runSearch(raw) {
       loadData('vartika-page', 'sutraani/vartika.txt').catch(() => null),
       paribhashaLoader,
       loadRamSearchIndex().catch(() => null),
+      loadMbhSearchIndex().catch(() => null),
     ]);
 
     const sutraResults   = searchSutras(q);
@@ -8346,10 +8373,11 @@ async function runSearch(raw) {
     const vartikaResults    = vartika    ? searchVartika(vartika, q)       : [];
     const paribhashaResults = paribhasha ? searchParibhasha(paribhasha, q) : [];
     const ramResults        = ramSearch  ? searchRamayanam(ramSearch, q)   : [];
+    const mbhResults        = mbhSearch  ? searchMahabharatam(mbhSearch, q) : [];
 
     const total = sutraResults.length + dhatuResults.length + ganaResults.length +
                   unaadiResults.length + shivaResults.length + vartikaResults.length +
-                  paribhashaResults.length + ramResults.length;
+                  paribhashaResults.length + ramResults.length + mbhResults.length;
     const countEl = document.createElement('div');
     countEl.className = 'search-drawer-count';
     countEl.textContent = total
@@ -8392,6 +8420,9 @@ async function runSearch(raw) {
     if (ramResults.length)
       renderGroup($searchDrawerBody, 'रामायणम्', ramResults.slice(0, SEARCH_CAP),
         makeRamResultItem, q, ramResults.length);
+    if (mbhResults.length)
+      renderGroup($searchDrawerBody, 'महाभारतम्', mbhResults.slice(0, SEARCH_CAP),
+        makeMbhResultItem, q, mbhResults.length);
   }
 }
 
@@ -8485,6 +8516,48 @@ function makeRamResultItem(entry, q) {
     closeDrawer();
     await showRamayanamPanel(entry.k, entry.s);
     // Scroll to the shloka card
+    setTimeout(() => {
+      const cards = document.querySelectorAll('.ram-shloka-card .ram-shloka-num');
+      for (const num of cards) {
+        if (num.textContent === `${entry.k}.${entry.s}.${entry.n}`) {
+          scrollCardInContainer(num.closest('.ram-shloka-card'));
+          break;
+        }
+      }
+    }, 300);
+  });
+  return item;
+}
+
+// ── Mahabharatam search ──
+let mbhSearchIndex = null;
+async function loadMbhSearchIndex() {
+  if (mbhSearchIndex) return mbhSearchIndex;
+  try {
+    const res = await fetch(`${PRIVATE_BASE}/mahabharatam/search.json`);
+    if (!res.ok) return null;
+    mbhSearchIndex = await res.json();
+    return mbhSearchIndex;
+  } catch (_) { return null; }
+}
+
+function searchMahabharatam(data, q) {
+  const dq = normalizeToDevanagari(q);
+  return data.filter(e => e.t && e.t.includes(dq));
+}
+
+function makeMbhResultItem(entry, q) {
+  const item = document.createElement('div');
+  item.className = 'search-result-item';
+  const ref = document.createElement('span');
+  ref.className = 'sri-ref';
+  ref.textContent = `${entry.k}.${entry.s}.${entry.n}`;
+  item.appendChild(ref);
+  const firstLine = (entry.t || '').split('\n')[0];
+  item.appendChild(highlightMatch(firstLine, q));
+  item.addEventListener('click', async () => {
+    closeDrawer();
+    await showMahabharatamPanel(entry.k, entry.s);
     setTimeout(() => {
       const cards = document.querySelectorAll('.ram-shloka-card .ram-shloka-num');
       for (const num of cards) {
@@ -12550,12 +12623,18 @@ async function showMahabharatamAdhyaya(parva, adhyaya) {
 
   content.appendChild(header);
 
-  // Shloka cards
+  // Shloka cards — merge speaker attributions with next shloka
   const favs = getMbhFavs();
+  let pendingSpeaker = null;
   for (const sh of shlokas) {
+    // Speaker attribution: hold it and prepend to next shloka card
+    if (sh.c) {
+      pendingSpeaker = sh.t;
+      continue;
+    }
+
     const card = document.createElement('div');
     card.className = 'sutra-card ram-shloka-card';
-    if (sh.c) card.classList.add('ram-iti-card');
 
     const row = document.createElement('div');
     row.className = 'sutra-row ram-shloka-row';
@@ -12563,22 +12642,32 @@ async function showMahabharatamAdhyaya(parva, adhyaya) {
     // Shloka number
     const numEl = document.createElement('span');
     numEl.className = 'sutra-id ram-shloka-num';
-    if (sh.c) {
-      numEl.textContent = '';
-    } else {
-      numEl.textContent = `${parva}.${adhyaya}.${sh.n}`;
-    }
+    numEl.textContent = `${parva}.${adhyaya}.${sh.n}`;
     row.appendChild(numEl);
 
-    // Shloka text
-    const tSpan = document.createElement('span');
-    tSpan.className = 'sutra-text dev-text';
-    tSpan._devText = sh.t;
-    tSpan.textContent = translit(sh.t);
-    row.appendChild(tSpan);
+    // Shloka text wrapper
+    const tWrap = document.createElement('span');
+    tWrap.className = 'sutra-text dev-text';
 
-    // Fav button (for real shlokas only)
-    if (!sh.c && sh.n > 0) {
+    // Prepend speaker if pending
+    if (pendingSpeaker) {
+      const spk = document.createElement('span');
+      spk.className = 'mbh-speaker dev-text';
+      spk._devText = pendingSpeaker;
+      spk.textContent = translit(pendingSpeaker);
+      tWrap.appendChild(spk);
+      pendingSpeaker = null;
+    }
+
+    const tNode = document.createElement('span');
+    tNode._devText = sh.t;
+    tNode.textContent = translit(sh.t);
+    tWrap.appendChild(tNode);
+    tWrap._devText = tWrap.textContent;
+    row.appendChild(tWrap);
+
+    // Fav button
+    if (sh.n > 0) {
       const favId = mbhFavId(parva, adhyaya, sh.n);
       card._favId = favId;
       const favBtn = document.createElement('button');
@@ -12594,6 +12683,23 @@ async function showMahabharatamAdhyaya(parva, adhyaya) {
     }
 
     card.appendChild(row);
+
+    // Hindi translation — hidden by default, toggle on click
+    if (sh.h) {
+      const hindiDiv = document.createElement('div');
+      hindiDiv.className = 'mbh-hindi dev-text';
+      hindiDiv.style.display = 'none';
+      hindiDiv._devText = sh.h;
+      hindiDiv.textContent = sh.h;
+      card.appendChild(hindiDiv);
+
+      card.style.cursor = 'pointer';
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.ram-fav-btn')) return;
+        hindiDiv.style.display = hindiDiv.style.display === 'none' ? '' : 'none';
+      });
+    }
+
     content.appendChild(card);
   }
 
