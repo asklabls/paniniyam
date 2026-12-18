@@ -12689,8 +12689,8 @@ async function showMahabharatamAdhyaya(parva, adhyaya) {
       const hindiDiv = document.createElement('div');
       hindiDiv.className = 'mbh-hindi dev-text';
       hindiDiv.style.display = 'none';
-      hindiDiv._devText = sh.h;
-      hindiDiv.textContent = sh.h;
+      hindiDiv._devText = sh.h.replace(/<\/?mark>/g, '');
+      hindiDiv.innerHTML = sh.h.replace(/</g, '&lt;').replace(/&lt;mark>/g, '<mark>').replace(/&lt;\/mark>/g, '</mark>');
       card.appendChild(hindiDiv);
 
       card.style.cursor = 'pointer';
