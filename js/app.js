@@ -12670,6 +12670,8 @@ async function showMahabharatamAdhyaya(parva, adhyaya) {
     if (sh.n > 0) {
       const favId = mbhFavId(parva, adhyaya, sh.n);
       card._favId = favId;
+      // Auto-add author favs (from JSON) to localStorage
+      if (sh.fav && !favs.has(favId)) { favs.add(favId); saveMbhFavs(favs); }
       const favBtn = document.createElement('button');
       favBtn.className = 'ram-fav-btn' + (favs.has(favId) ? ' active' : '');
       favBtn.textContent = favs.has(favId) ? '❤️' : '🤍';
