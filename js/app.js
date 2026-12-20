@@ -12456,6 +12456,15 @@ async function showMahabharatamPanel(parva, adhyaya) {
     stutiPill.addEventListener('click', () => showMahabharatamStuti());
     parvaPills.appendChild(stutiPill);
 
+    // Niti pill (special, after stuti)
+    const nitiPill = document.createElement('button');
+    nitiPill.className = 'ram-kanda-pill lineage-pill dev-text';
+    nitiPill._devText = 'नीतिः';
+    nitiPill.textContent = translit('नीतिः');
+    nitiPill.dataset.parva = 'niti';
+    nitiPill.addEventListener('click', () => showMahabharatamNiti());
+    parvaPills.appendChild(nitiPill);
+
     nav.appendChild(parvaPills);
     panel._parvaPills = parvaPills;
 
@@ -12488,7 +12497,7 @@ async function showMahabharatamPanel(parva, adhyaya) {
 
   // Update active parva pill
   panel._parvaPills.querySelectorAll('.ram-kanda-pill').forEach(p => {
-    p.classList.toggle('active', p.dataset.parva !== 'stuti' && +p.dataset.parva === parva);
+    p.classList.toggle('active', p.dataset.parva !== 'stuti' && p.dataset.parva !== 'niti' && +p.dataset.parva === parva);
   });
   if (panel._sidebar) panel._sidebar.style.display = '';
   if (panel._adhPills) panel._adhPills.style.display = '';
@@ -12688,6 +12697,55 @@ async function renderMbhStuti(id) {
   await showMahabharatamAdhyaya(info.parva, info.adhyaya);
   // Update URL to preserve the stuti tab context
   history.replaceState({}, '', `?book=mahabharatam&view=stuti&tab=${id}`);
+}
+
+const MBH_NITI_MAP = {
+  kanik: {parva: 1, adhyaya: 139, title: 'कणिक कूटनीतिः', source: 'आदिपर्व — एकोनचत्वारिंशदधिकशततमोऽध्यायः'},
+};
+
+function showMahabharatamNiti(tab) {
+  const panel = $panelMahabharatam;
+  if (!panel._content) return;
+
+  // Update parva pills — deactivate all, activate niti
+  panel._parvaPills.querySelectorAll('.ram-kanda-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.parva === 'niti');
+  });
+
+  // Hide sidebar and show sub-pills
+  if (panel._sidebar) panel._sidebar.style.display = 'none';
+  const adhPills = panel._adhPills;
+  adhPills.innerHTML = '';
+  adhPills.style.display = 'flex';
+
+  const NITI_TABS = [
+    {id: 'kanik', label: 'कणिक'},
+  ];
+  for (const t of NITI_TABS) {
+    const pill = document.createElement('button');
+    pill.className = 'ram-sarga-pill proofread dev-text';
+    pill._devText = t.label;
+    pill.textContent = translit(t.label);
+    pill.dataset.adh = t.id;
+    pill.addEventListener('click', () => renderMbhNiti(t.id));
+    adhPills.appendChild(pill);
+  }
+
+  const chosen = tab || 'kanik';
+  // Mark active tab pill
+  adhPills.querySelectorAll('.ram-sarga-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.adh === chosen);
+  });
+  renderMbhNiti(chosen);
+}
+
+async function renderMbhNiti(id) {
+  const info = MBH_NITI_MAP[id];
+  if (!info) return;
+  // Reuse the full Mahabharatam adhyaya renderer
+  await showMahabharatamAdhyaya(info.parva, info.adhyaya);
+  // Update URL to preserve the niti tab context
+  history.replaceState({}, '', `?book=mahabharatam&view=niti&tab=${id}`);
 }
 
 async function showMahabharatamAdhyaya(parva, adhyaya) {
@@ -13927,6 +13985,9 @@ async function init() {
         if (params.get('view') === 'stuti') {
           await showMahabharatamPanel(1, 1);
           showMahabharatamStuti(params.get('tab') || 'kadru');
+        } else if (params.get('view') === 'niti') {
+          await showMahabharatamPanel(1, 1);
+          showMahabharatamNiti(params.get('tab') || 'kanik');
         } else {
           const pParam = parseInt(params.get('parva')) || 1;
           const aParam = parseInt(params.get('adhyaya')) || 1;
