@@ -12391,6 +12391,7 @@ async function playRamShloka(kanda, sarga, audioName, btn, kandaDir, sargaDir) {
 
 // ── Mahabharatam panel ──────────────────────────────────────────────────────
 let mbhMeta = null;
+let mbhAdhTitles = null;
 let mbhCache = {};
 
 async function loadMbhMeta() {
@@ -12828,6 +12829,23 @@ async function showMahabharatamAdhyaya(parva, adhyaya) {
     hDesc._devText = adhTitle;
     hDesc.textContent = translit(adhTitle);
     header.appendChild(hDesc);
+  }
+
+  // Adhyaya summary description
+  if (!mbhAdhTitles) {
+    try {
+      const r = await fetch(`${PRIVATE_BASE}/mahabharatam/adhyaya_titles.json`);
+      if (r.ok) mbhAdhTitles = await r.json();
+    } catch (_) {}
+  }
+  const adhDesc = mbhAdhTitles?.[`${parva}.${adhyaya}`];
+  if (adhDesc) {
+    const hAdhDesc = document.createElement('div');
+    hAdhDesc.className = 'ram-sarga-desc dev-text';
+    hAdhDesc._devText = adhDesc;
+    hAdhDesc.textContent = translit(adhDesc);
+    hAdhDesc.style.fontStyle = 'italic';
+    header.appendChild(hAdhDesc);
   }
 
   // Favorites filter toggle
