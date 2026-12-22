@@ -12886,7 +12886,7 @@ async function showMahabharatamAdhyaya(parva, adhyaya) {
     // Shloka number
     const numEl = document.createElement('span');
     numEl.className = 'sutra-id ram-shloka-num';
-    numEl.textContent = `${parva}.${adhyaya}.${sh.n}`;
+    numEl.textContent = sh.n2 ? `${parva}.${adhyaya}.${sh.n}-${sh.n2}` : `${parva}.${adhyaya}.${sh.n}`;
     row.appendChild(numEl);
 
     // Shloka text wrapper
@@ -13875,7 +13875,7 @@ async function init() {
   setupHoverZones();
   try {
     const [raw] = await Promise.all([
-      fetchJSON('sutraani/data.txt'),
+      fetchJSON('sutraani/data.txt').catch(() => null),
       PRIVATE_BASE
         ? fetch(`${PRIVATE_BASE}/pravachanam.json`)
             .then(r => r.ok ? r.json() : null)
@@ -13889,7 +13889,7 @@ async function init() {
             .catch(() => null)
         : Promise.resolve(null),
     ]);
-    sutraList = raw.data || [];
+    sutraList = raw ? (raw.data || []) : [];
     for (const s of sutraList) sutraIndex[s.i] = s;
     buildNavTree();
     retranslit();
@@ -14031,6 +14031,8 @@ async function init() {
       }
     } else if (urlAbout) {
       showAbout();
+    } else if (isLocal && !sutraList.length) {
+      await showMahabharatamPanel(1, 1);
     } else {
       showPanel('welcome');
     }
