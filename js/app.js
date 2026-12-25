@@ -11315,18 +11315,23 @@ function saveRamEdits(obj) {
 
 async function loadRamMeta() {
   if (ramMeta) return ramMeta;
-  const res = await fetch(`${PRIVATE_BASE}/ramayanam/meta.json`);
-  ramMeta = await res.json();
-  return ramMeta;
+  try {
+    const res = await fetch(`${PRIVATE_BASE}/ramayanam/meta.json`);
+    if (!res.ok) return null;
+    ramMeta = await res.json();
+    return ramMeta;
+  } catch { return null; }
 }
 
 async function showRamayanamPanel(kanda, sarga) {
   kanda = kanda || 1;
   sarga = sarga || 1;
-  showPanel('ramayanam');
   const panel = $panelRamayanam;
 
   const meta = await loadRamMeta();
+  if (!meta) return;
+
+  showPanel('ramayanam');
 
   if (!panel._built) {
     panel._built = true;
@@ -11534,8 +11539,24 @@ async function showRamayanamFavs(kanda) {
 
       const textEl = document.createElement('span');
       textEl.className = 'sutra-text dev-text';
+      const rWords = sh.t.split(/(\s+)/);
+      for (const rp of rWords) {
+        if (/^\s+$/.test(rp)) {
+          textEl.appendChild(document.createTextNode(rp));
+        } else {
+          const rws = document.createElement('span');
+          rws.className = 'mbh-word';
+          rws._devText = rp;
+          rws.textContent = translit(rp);
+          rws.addEventListener('click', e => {
+            e.stopPropagation();
+            const cl = rp.replace(/[।॥,;:\s]/g, '');
+            if (cl.length >= 2) openKosha(cl);
+          });
+          textEl.appendChild(rws);
+        }
+      }
       textEl._devText = sh.t;
-      textEl.textContent = translit(sh.t);
       row.appendChild(textEl);
 
       // Audio button
@@ -12000,8 +12021,25 @@ async function showRamayanamSarga(kanda, sarga) {
     const tSpan = document.createElement('span');
     tSpan.className = 'sutra-text dev-text';
     if (displayText) {
+      // Split into clickable word spans
+      const dtWords = displayText.split(/(\s+)/);
+      for (const dp of dtWords) {
+        if (/^\s+$/.test(dp)) {
+          tSpan.appendChild(document.createTextNode(dp));
+        } else {
+          const dws = document.createElement('span');
+          dws.className = 'mbh-word';
+          dws._devText = dp;
+          dws.textContent = translit(dp);
+          dws.addEventListener('click', e => {
+            e.stopPropagation();
+            const cl = dp.replace(/[।॥,;:\s]/g, '');
+            if (cl.length >= 2) openKosha(cl);
+          });
+          tSpan.appendChild(dws);
+        }
+      }
       tSpan._devText = displayText;
-      tSpan.textContent = translit(displayText);
       if (editedText) card.classList.add('ram-edited');
     } else {
       // Audio-only placeholder
@@ -12168,26 +12206,21 @@ async function showRamayanamSarga(kanda, sarga) {
         // Split verse into words and render each as clickable
         const verseWrap = document.createElement('div');
         verseWrap.className = 'ram-padachchheda';
-        const wordDetailArea = document.createElement('div');
-        wordDetailArea.className = 'ram-word-detail-area';
 
         const words = shMeaning.verse.split(/\s+/).filter(w => w && w !== '।' && w !== '॥');
         for (const devWord of words) {
           const wordEl = document.createElement('span');
-          wordEl.className = 'ram-pc-word dev-text';
+          wordEl.className = 'ram-pc-word dev-text mbh-word';
           wordEl._devText = devWord;
           wordEl.textContent = translit(devWord);
           wordEl.addEventListener('click', e => {
             e.stopPropagation();
-            verseWrap.querySelectorAll('.ram-pc-word').forEach(w => w.classList.remove('ram-pc-active'));
-            wordEl.classList.add('ram-pc-active');
-            showRamWordDetail(devWord, wordDetailArea);
+            openKosha(devWord);
           });
           verseWrap.appendChild(wordEl);
           verseWrap.appendChild(document.createTextNode(' '));
         }
         detail.appendChild(verseWrap);
-        detail.appendChild(wordDetailArea);
       }
 
       card.appendChild(detail);
@@ -12468,6 +12501,9 @@ async function showMahabharatamPanel(parva, adhyaya) {
 
     nav.appendChild(parvaPills);
     panel._parvaPills = parvaPills;
+
+    // Preload kosha indexes in background
+    loadKoshaIndex('mw'); loadKoshaIndex('ap90');
 
     // Adhyaya pills container (mobile fallback, hidden on desktop)
     const adhPills = document.createElement('div');
@@ -12893,21 +12929,35 @@ async function showMahabharatamAdhyaya(parva, adhyaya) {
     const tWrap = document.createElement('span');
     tWrap.className = 'sutra-text dev-text';
 
-    // Prepend speaker if pending
+    // Prepend speaker as separate label above the card
     if (pendingSpeaker) {
-      const spk = document.createElement('span');
+      const spk = document.createElement('div');
       spk.className = 'mbh-speaker dev-text';
       spk._devText = pendingSpeaker;
       spk.textContent = translit(pendingSpeaker);
-      tWrap.appendChild(spk);
+      content.appendChild(spk);
       pendingSpeaker = null;
     }
 
-    const tNode = document.createElement('span');
-    tNode._devText = sh.t;
-    tNode.textContent = translit(sh.t);
-    tWrap.appendChild(tNode);
-    tWrap._devText = tWrap.textContent;
+    // Split into clickable word spans
+    const devWords = sh.t.split(/(\s+)/);
+    for (const part of devWords) {
+      if (/^\s+$/.test(part)) {
+        tWrap.appendChild(document.createTextNode(part));
+      } else {
+        const ws = document.createElement('span');
+        ws.className = 'mbh-word';
+        ws._devText = part;
+        ws.textContent = translit(part);
+        ws.addEventListener('click', e => {
+          e.stopPropagation();
+          const clean = part.replace(/[।॥,;:\s]/g, '');
+          if (clean.length >= 2) openKosha(clean);
+        });
+        tWrap.appendChild(ws);
+      }
+    }
+    tWrap._devText = sh.t;
     row.appendChild(tWrap);
 
     // Fav button
@@ -12941,7 +12991,7 @@ async function showMahabharatamAdhyaya(parva, adhyaya) {
 
       card.style.cursor = 'pointer';
       card.addEventListener('click', (e) => {
-        if (e.target.closest('.ram-fav-btn')) return;
+        if (e.target.closest('.ram-fav-btn, .mbh-word')) return;
         hindiDiv.style.display = hindiDiv.style.display === 'none' ? '' : 'none';
       });
     }
@@ -14249,3 +14299,271 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
 }
+
+// ── Kosha (Dictionary Sidebar) ──────────────────────────────────────────────
+const KOSHA_BASE = PRIVATE_BASE ? `${PRIVATE_BASE}/kosha` : 'private/kosha';
+const koshaCache = {};
+const koshaIndex = {};
+let koshaSidebar = null;
+let koshaActive = false;
+let koshaLookupId = 0;
+
+async function loadKoshaIndex(dict) {
+  if (koshaIndex[dict]) return koshaIndex[dict];
+  try {
+    const res = await fetch(`${KOSHA_BASE}/${dict}/index.json`);
+    if (!res.ok) return null;
+    koshaIndex[dict] = await res.json();
+    return koshaIndex[dict];
+  } catch { return null; }
+}
+
+async function loadKoshaChunk(dict, filename) {
+  const key = `${dict}/${filename}`;
+  if (koshaCache[key]) return koshaCache[key];
+  try {
+    const res = await fetch(`${KOSHA_BASE}/${dict}/${filename}`);
+    if (!res.ok) return null;
+    koshaCache[key] = await res.json();
+    return koshaCache[key];
+  } catch { return null; }
+}
+
+async function koshaLookup(dict, word) {
+  const index = await loadKoshaIndex(dict);
+  if (!index) return null;
+  const firstChar = [...word][0];
+  const entry = index[firstChar];
+  if (!entry) return null;
+  const chunk = await loadKoshaChunk(dict, entry.file);
+  if (!chunk) return null;
+
+  // Try exact, then strip vibhakti suffixes
+  const candidates = [word];
+  if (word.length > 2) {
+    for (let i = 1; i <= Math.min(3, word.length - 2); i++) {
+      candidates.push([...word].slice(0, -i).join(''));
+    }
+  }
+  for (const c of candidates) {
+    if (chunk.words[c]) {
+      const ids = chunk.words[c].split(',').map(s => s.trim());
+      const defs = ids.map(id => chunk.text[id]?.[0]).filter(Boolean);
+      return { word: c, defs };
+    }
+  }
+  // Prefix suggestions
+  const prefix = [...word].slice(0, 3).join('');
+  const suggestions = Object.keys(chunk.words).filter(w => w.startsWith(prefix)).slice(0, 10);
+  return { word: null, defs: [], suggestions };
+}
+
+function ensureKoshaSidebar() {
+  if (koshaSidebar) return koshaSidebar;
+  const sb = document.createElement('div');
+  sb.id = 'kosha-sidebar';
+  sb.innerHTML = `
+    <div class="kosha-header">
+      <span class="kosha-title"></span>
+      <button class="kosha-close" title="Close">✕</button>
+    </div>
+    <div class="kosha-tabs">
+      <button class="kosha-tab active" data-tab="mw">MW</button>
+      <button class="kosha-tab" data-tab="ap90">Apte</button>
+      <button class="kosha-tab" data-tab="shabda">शब्दरूप</button>
+    </div>
+    <div class="kosha-body"></div>
+  `;
+  document.body.appendChild(sb);
+  koshaSidebar = sb;
+
+  const style = document.createElement('style');
+  style.textContent = `
+    #kosha-sidebar {
+      position: fixed; top: 0; right: -420px; width: 400px; height: 100vh;
+      background: var(--bg, #fdf6ec); border-left: 2px solid var(--border, #d4a373);
+      box-shadow: -4px 0 20px rgba(0,0,0,.12);
+      z-index: 9999; display: flex; flex-direction: column;
+      transition: right .25s ease; font-size: 15px; overflow: hidden;
+    }
+    #kosha-sidebar.open { right: 0; }
+    .kosha-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid var(--border, #d4a373);
+      background: var(--card-bg, #fff8f0);
+    }
+    .kosha-title {
+      font-size: 22px; font-weight: 600; font-family: 'Noto Sans Devanagari', sans-serif;
+      color: var(--text, #3e2723);
+    }
+    .kosha-close {
+      background: none; border: none; font-size: 20px; cursor: pointer;
+      color: var(--text-muted, #888); padding: 4px 8px;
+    }
+    .kosha-close:hover { color: var(--text, #3e2723); }
+    .kosha-tabs {
+      display: flex; border-bottom: 1px solid var(--border, #d4a373);
+      background: var(--card-bg, #fff8f0);
+    }
+    .kosha-tab {
+      flex: 1; padding: 8px; border: none; background: none; cursor: pointer;
+      font-size: 14px; color: var(--text-muted, #888);
+      border-bottom: 2px solid transparent;
+      font-family: 'Noto Sans Devanagari', sans-serif;
+    }
+    .kosha-tab.active {
+      color: var(--accent, #c0392b); border-bottom-color: var(--accent, #c0392b);
+      font-weight: 600;
+    }
+    .kosha-body {
+      flex: 1; overflow-y: auto; padding: 16px;
+      line-height: 1.7; color: var(--text, #3e2723);
+    }
+    .kosha-body .kosha-loading { color: var(--text-muted, #888); font-style: italic; }
+    .kosha-body .kosha-none { color: var(--text-muted, #888); }
+    .kosha-body .kosha-gender { opacity: .6; font-size: .9em; }
+    .kosha-body .kosha-def { margin: 6px 0; }
+    .kosha-body .kosha-stem { font-weight: 600; font-size: 1.1em; margin-right: 8px; }
+    .kosha-body .kosha-sa-badge {
+      display: inline-block; background: var(--border, #d4a373); color: #fff;
+      padding: 1px 8px; border-radius: 10px; font-size: .8em; margin-right: 6px;
+    }
+    .kosha-shabda-table { width: 100%; border-collapse: collapse; font-size: .9em; margin-top: 8px; }
+    .kosha-shabda-table th, .kosha-shabda-table td {
+      border: 1px solid var(--border, #d4a373); padding: 4px 8px; text-align: center;
+    }
+    .kosha-shabda-table th { background: var(--card-bg, #fff8f0); font-weight: 600; }
+    @media (max-width: 600px) {
+      #kosha-sidebar { width: 100vw; right: -100vw; }
+    }
+  `;
+  document.head.appendChild(style);
+
+  sb.querySelector('.kosha-close').addEventListener('click', closeKosha);
+  sb.querySelectorAll('.kosha-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      sb.querySelectorAll('.kosha-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      const word = sb._currentWord;
+      if (word) renderKoshaTab(word, tab.dataset.tab);
+    });
+  });
+
+  return sb;
+}
+
+function openKosha(word) {
+  const sb = ensureKoshaSidebar();
+  sb.querySelector('.kosha-title').textContent = word;
+  sb._currentWord = word;
+  sb.classList.add('open');
+  koshaActive = true;
+  // Reset to MW tab
+  sb.querySelectorAll('.kosha-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'mw'));
+  renderKoshaTab(word, 'mw');
+}
+
+function closeKosha() {
+  if (koshaSidebar) { koshaSidebar.classList.remove('open'); koshaActive = false; }
+}
+
+async function renderKoshaTab(devWord, tab) {
+  const body = koshaSidebar.querySelector('.kosha-body');
+  const thisLookup = ++koshaLookupId;
+  body.innerHTML = '<div class="kosha-loading">…</div>';
+
+  if (tab === 'mw' || tab === 'ap90') {
+    // ── Full Cologne dictionary (chunked csl-json) ──
+    const result = await koshaLookup(tab, devWord);
+    if (thisLookup !== koshaLookupId) return;
+
+    if (!result || (!result.word && !result.suggestions?.length)) {
+      body.innerHTML = `<div class="kosha-none">No entry for "<b>${devWord}</b>"</div>`;
+      return;
+    }
+    if (!result.word) {
+      // No exact match, show suggestions
+      body.innerHTML = `<div class="kosha-none">No exact match for "<b>${devWord}</b>"</div>
+        <div style="margin-top:12px"><b>Similar words:</b></div>` +
+        result.suggestions.map(w =>
+          `<div style="cursor:pointer;padding:4px 0;color:var(--accent,#c0392b)" class="kosha-suggest">${w}</div>`
+        ).join('');
+      body.querySelectorAll('.kosha-suggest').forEach(el => {
+        el.addEventListener('click', () => openKosha(el.textContent));
+      });
+      return;
+    }
+    let html = '';
+    if (result.word !== devWord) {
+      html += `<div style="margin-bottom:8px;color:var(--text-muted,#888)">Showing: <b>${result.word}</b></div>`;
+    }
+    for (const def of result.defs) {
+      html += `<div class="kosha-def">${def}</div><hr style="opacity:.2">`;
+    }
+    body.innerHTML = html || '<div class="kosha-none">No definition text found.</div>';
+
+  } else {
+    // ── शब्दरूप tab — uses mw_linga.json for gender + Vidyut WASM ──
+    await loadMWData();
+    if (thisLookup !== koshaLookupId) return;
+
+    const stem = devWord.replace(/[ंःँ]$/, '').replace(/्$/, '');
+    let mwEntry = _mwData[devWord] || _mwData[stem];
+    let mwStem = mwEntry ? (_mwData[devWord] ? devWord : stem) : null;
+    if (!mwEntry) {
+      const tryStems = [
+        devWord.replace(/े$/, ''), devWord.replace(/ौ$/, ''),
+        devWord.replace(/ाम्$/, ''), devWord.replace(/म्$/, ''),
+        devWord.replace(/ः$/, ''), devWord.replace(/ेन$/, ''),
+        devWord.replace(/ाः$/, ''), devWord.replace(/ान्$/, ''),
+        devWord.replace(/ानि$/, ''), devWord.replace(/ेषु$/, ''),
+        devWord.replace(/ाय$/, ''), devWord.replace(/ात्$/, ''),
+        devWord.replace(/स्य$/, ''), devWord.replace(/योः$/, ''),
+        devWord.replace(/ी$/, ''), devWord.replace(/ो$/, ''), devWord.replace(/ा$/, ''),
+      ];
+      for (const ts of tryStems) {
+        if (ts && ts !== devWord && _mwData[ts]) {
+          mwEntry = _mwData[ts]; mwStem = ts; break;
+        }
+      }
+    }
+    if (!mwEntry || !mwStem) {
+      body.innerHTML = '<div class="kosha-none">शब्दरूप उपलब्ध नहीं</div>';
+      return;
+    }
+    body.innerHTML = '<div class="kosha-loading">शब्दरूप generating…</div>';
+    try {
+      const vidyut = await loadVidyut();
+      if (thisLookup !== koshaLookupId) return;
+      const genderMap = {m:'pum',f:'stri',n:'napumsaka',mf:'pum',mn:'pum',fn:'stri',mfn:'pum'};
+      const lingas = genderMap[mwEntry.g] || 'pum';
+      const result = vidyut.subanta(mwStem, lingas);
+      if (!result || !result.length) {
+        body.innerHTML = '<div class="kosha-none">शब्दरूप उपलब्ध नहीं</div>';
+        return;
+      }
+      const vibhaktis = ['प्रथमा','द्वितीया','तृतीया','चतुर्थी','पञ्चमी','षष्ठी','सप्तमी','सम्बोधन'];
+      const vacanas = ['एकवचन','द्विवचन','बहुवचन'];
+      let html = `<div style="margin-bottom:8px"><span class="kosha-stem">${mwStem}</span></div>`;
+      html += `<table class="kosha-shabda-table"><tr><th></th>`;
+      for (const v of vacanas) html += `<th>${v}</th>`;
+      html += '</tr>';
+      for (let i = 0; i < 8; i++) {
+        html += `<tr><th>${vibhaktis[i]}</th>`;
+        for (let j = 0; j < 3; j++) {
+          const idx = i * 3 + j;
+          html += `<td>${result[idx] || '—'}</td>`;
+        }
+        html += '</tr>';
+      }
+      html += '</table>';
+      body.innerHTML = html;
+    } catch {
+      body.innerHTML = '<div class="kosha-none">शब्दरूप load error</div>';
+    }
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && koshaActive) closeKosha();
+});

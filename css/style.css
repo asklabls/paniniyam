@@ -3870,6 +3870,14 @@ table.commentary-md-table thead tr {
 .ram-shloka-num {
   min-width: 56px;
 }
+.mbh-word {
+  cursor: pointer;
+  border-radius: 3px;
+  transition: background .15s;
+}
+.mbh-word:hover, .mbh-word.ram-pc-active {
+  background: rgba(192, 57, 43, 0.1);
+}
 .ram-placeholder {
   color: var(--muted);
   font-style: italic;
