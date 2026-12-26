@@ -12600,36 +12600,58 @@ async function showMahabharatamFavs(parva) {
     });
   }
 
-  const favs = getMbhFavs();
-  // Filter favs for this parva: format is "parva.adh.n"
-  const parvaFavs = [...favs].filter(id => id.startsWith(parva + '.')).map(id => {
-    const [, adh, n] = id.split('.').map(Number);
-    return { adh, n, id };
-  });
+  const meta = await loadMbhMeta();
+  const parvaMeta = meta.parvas[parva - 1];
+  const userFavs = getMbhFavs();
 
-  if (!parvaFavs.length) {
+  // Scan all adhyayas for author favs (fav:true in JSON) + user favs from localStorage
+  const byAdh = {};  // adh -> [{n, sh}]
+  const totalAdhyayas = parvaMeta.adhyayas || 0;
+
+  // Load all adhyayas in parallel
+  const fetches = [];
+  for (let adh = 1; adh <= totalAdhyayas; adh++) {
+    const key = `${parva}.${adh}`;
+    fetches.push(
+      (mbhCache[key]
+        ? Promise.resolve(mbhCache[key])
+        : fetch(`${PRIVATE_BASE}/mahabharatam/${key}.json`)
+            .then(r => r.ok ? r.json() : [])
+            .then(d => { mbhCache[key] = d; return d; })
+            .catch(() => [])
+      ).then(shlokas => ({ adh, shlokas }))
+    );
+  }
+  const allAdh = await Promise.all(fetches);
+
+  for (const { adh, shlokas } of allAdh) {
+    for (const sh of shlokas) {
+      if (sh.n <= 0 || sh.c) continue;
+      const favId = mbhFavId(parva, adh, sh.n);
+      if (sh.fav || userFavs.has(favId)) {
+        if (!byAdh[adh]) byAdh[adh] = [];
+        byAdh[adh].push({ n: sh.n, sh, id: favId });
+        // Auto-add author favs to localStorage
+        if (sh.fav && !userFavs.has(favId)) { userFavs.add(favId); saveMbhFavs(userFavs); }
+      }
+    }
+  }
+
+  const totalFavs = Object.values(byAdh).reduce((s, a) => s + a.length, 0);
+
+  if (!totalFavs) {
     content.innerHTML = '<div style="padding:2rem;text-align:center;color:var(--muted)">No favorites in this parva yet</div>';
     return;
   }
-
-  const meta = await loadMbhMeta();
-  const parvaMeta = meta.parvas[parva - 1];
 
   const header = document.createElement('div');
   header.className = 'ram-sarga-header';
   const titleEl = document.createElement('h2');
   titleEl.className = 'ram-sarga-title dev-text';
-  titleEl._devText = `♡ ${parvaMeta.name} — प्रिय श्लोकाः (${parvaFavs.length})`;
+  titleEl._devText = `♡ ${parvaMeta.name} — प्रिय श्लोकाः (${totalFavs})`;
   titleEl.textContent = translit(titleEl._devText);
   header.appendChild(titleEl);
   content.appendChild(header);
-
-  // Group by adhyaya
-  const byAdh = {};
-  for (const f of parvaFavs) {
-    if (!byAdh[f.adh]) byAdh[f.adh] = [];
-    byAdh[f.adh].push(f);
-  }
 
   for (const [adh, items] of Object.entries(byAdh).sort((a, b) => a[0] - b[0])) {
     const adhLabel = document.createElement('div');
@@ -12640,16 +12662,8 @@ async function showMahabharatamFavs(parva) {
     adhLabel.addEventListener('click', () => showMahabharatamAdhyaya(parva, +adh));
     content.appendChild(adhLabel);
 
-    // Load adhyaya JSON to get shloka text
-    let shlokas = [];
-    try {
-      const res = await fetch(`${PRIVATE_BASE}/mahabharatam/${parva}.${adh}.json`);
-      if (res.ok) shlokas = await res.json();
-    } catch (e) {}
-
     for (const f of items.sort((a, b) => a.n - b.n)) {
-      const sh = shlokas.find(s => s.n === f.n);
-      if (!sh) continue;
+      const sh = f.sh;
 
       const card = document.createElement('div');
       card.className = 'sutra-card ram-shloka-card';
