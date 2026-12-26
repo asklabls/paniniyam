@@ -14378,7 +14378,7 @@ function ensureKoshaSidebar() {
   sb.id = 'kosha-sidebar';
   sb.innerHTML = `
     <div class="kosha-header">
-      <span class="kosha-title"></span>
+      <input class="kosha-title" type="text" placeholder="शब्द टाइप करें…" autocomplete="off" autocorrect="off" spellcheck="false">
       <button class="kosha-close" title="Close">✕</button>
     </div>
     <div class="kosha-tabs">
@@ -14409,6 +14409,13 @@ function ensureKoshaSidebar() {
     .kosha-title {
       font-size: 22px; font-weight: 600; font-family: 'Noto Sans Devanagari', sans-serif;
       color: var(--text, #3e2723);
+      border: 1px solid var(--border, #d4a373); border-radius: 6px;
+      padding: 4px 10px; flex: 1; margin-right: 8px;
+      background: var(--bg, #fdf6ec); outline: none;
+    }
+    .kosha-title:focus {
+      border-color: var(--accent, #c0392b);
+      box-shadow: 0 0 0 2px rgba(192,57,43,.15);
     }
     .kosha-close {
       background: none; border: none; font-size: 20px; cursor: pointer;
@@ -14454,6 +14461,13 @@ function ensureKoshaSidebar() {
   document.head.appendChild(style);
 
   sb.querySelector('.kosha-close').addEventListener('click', closeKosha);
+  sb.querySelector('.kosha-title').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const w = e.target.value.replace(/[।॥,;:\s]/g, '').trim();
+      if (w.length >= 2) openKosha(w);
+    }
+  });
   sb.querySelectorAll('.kosha-tab').forEach(tab => {
     tab.addEventListener('click', () => {
       sb.querySelectorAll('.kosha-tab').forEach(t => t.classList.remove('active'));
@@ -14468,7 +14482,7 @@ function ensureKoshaSidebar() {
 
 function openKosha(word) {
   const sb = ensureKoshaSidebar();
-  sb.querySelector('.kosha-title').textContent = word;
+  sb.querySelector('.kosha-title').value = word;
   sb._currentWord = word;
   sb.classList.add('open');
   koshaActive = true;
