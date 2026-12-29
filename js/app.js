@@ -14385,6 +14385,7 @@ function ensureKoshaSidebar() {
       <button class="kosha-tab active" data-tab="mw">MW</button>
       <button class="kosha-tab" data-tab="ap90">Apte</button>
       <button class="kosha-tab" data-tab="shabda">शब्दरूप</button>
+      <button class="kosha-tab" data-tab="vishleshan">विश्लेषण</button>
     </div>
     <div class="kosha-body"></div>
   `;
@@ -14454,6 +14455,31 @@ function ensureKoshaSidebar() {
       border: 1px solid var(--border, #d4a373); padding: 4px 8px; text-align: center;
     }
     .kosha-shabda-table th { background: var(--card-bg, #fff8f0); font-weight: 600; }
+    .kosha-vish-section { margin-bottom: 16px; }
+    .kosha-vish-label {
+      font-size: .8em; font-weight: 600; text-transform: uppercase;
+      color: var(--text-muted, #888); margin-bottom: 4px; letter-spacing: .5px;
+    }
+    .kosha-vish-splits {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;
+    }
+    .kosha-vish-part {
+      background: var(--card-bg, #fff8f0); border: 1px solid var(--border, #d4a373);
+      border-radius: 6px; padding: 4px 10px; font-size: 1.05em;
+      font-family: 'Noto Sans Devanagari', sans-serif; cursor: pointer;
+    }
+    .kosha-vish-part:hover { background: var(--border, #d4a373); color: #fff; }
+    .kosha-vish-morph {
+      background: var(--card-bg, #fff8f0); border: 1px solid var(--border, #d4a373);
+      border-radius: 6px; padding: 10px; margin-top: 6px; font-size: .95em;
+      line-height: 1.8;
+    }
+    .kosha-vish-morph b { color: var(--accent, #c0392b); }
+    .kosha-vish-sutra {
+      display: inline-block; background: var(--accent, #c0392b); color: #fff;
+      padding: 1px 8px; border-radius: 10px; font-size: .75em; margin-left: 4px;
+    }
+    .kosha-vish-error { color: var(--text-muted, #888); font-style: italic; font-size: .9em; }
     @media (max-width: 600px) {
       #kosha-sidebar { width: 100vw; right: -100vw; }
     }
@@ -14529,6 +14555,96 @@ async function renderKoshaTab(devWord, tab) {
       html += `<div class="kosha-def">${def}</div><hr style="opacity:.2">`;
     }
     body.innerHTML = html || '<div class="kosha-none">No definition text found.</div>';
+
+  } else if (tab === 'vishleshan') {
+    // ── विश्लेषण tab — SCL sandhi splitter + morphological analyser ──
+    const sclFetch = async (tool, params) => {
+      const qs = new URLSearchParams({tool, ...params});
+      const res = await fetch(`/api/scl?${qs}`);
+      return res.text();
+    };
+
+    body.innerHTML = '<div class="kosha-loading">विश्लेषण हो रहा है…</div>';
+
+    let html = '';
+    // 1. Sandhi splitting
+    try {
+      const splitHtml = await sclFetch('sandhi_splitter', {
+        word: devWord, encoding: 'Unicode', outencoding: 'D', mode: 'word'
+      });
+      if (thisLookup !== koshaLookupId) return;
+      // Parse split results — SCL returns #finalout div with hyphen-separated splits
+      const doc = new DOMParser().parseFromString(splitHtml, 'text/html');
+      const finalOut = doc.getElementById('finalout');
+      // Get text before first <br> — that's the split result line
+      let rawSplit = '';
+      if (finalOut) {
+        for (const node of finalOut.childNodes) {
+          if (node.nodeName === 'BR') break;
+          if (node.nodeType === 3) rawSplit += node.textContent;
+        }
+      }
+      rawSplit = rawSplit.trim().replace(/^\?/, '');
+      // SCL uses hyphens to separate split parts; spaces separate words in sentence mode
+      const parts = rawSplit.split(/-/).map(p => p.trim()).filter(p => p && /[\u0900-\u097F]/.test(p));
+
+      html += '<div class="kosha-vish-section"><div class="kosha-vish-label">सन्धि-विच्छेदः</div>';
+      if (parts.length > 1) {
+        html += '<div class="kosha-vish-splits">';
+        for (const p of parts) html += `<span class="kosha-vish-part">${p}</span>`;
+        html += '</div>';
+      } else if (parts.length === 1 && parts[0] !== devWord) {
+        html += `<div class="kosha-vish-morph">${parts[0]}</div>`;
+      } else {
+        html += '<div class="kosha-vish-error">विच्छेद उपलब्ध नहीं — अविभाज्य पदम्</div>';
+      }
+      html += '</div>';
+    } catch {
+      html += '<div class="kosha-vish-section"><div class="kosha-vish-label">सन्धि-विच्छेदः</div><div class="kosha-vish-error">SCL server unavailable</div></div>';
+    }
+
+    // 2. Morphological analysis
+    try {
+      const morphHtml = await sclFetch('morph', {
+        morfword: devWord, encoding: 'Unicode', outencoding: 'D'
+      });
+      if (thisLookup !== koshaLookupId) return;
+      const doc = new DOMParser().parseFromString(morphHtml, 'text/html');
+      // Extract morph analyses from table cells — each row is an alternative analysis
+      const cells = doc.querySelectorAll('td');
+      let morphContent = '';
+      if (cells.length) {
+        const analyses = [];
+        cells.forEach(td => {
+          const text = td.textContent.trim();
+          if (text && /[\u0900-\u097F]/.test(text)) analyses.push(text);
+        });
+        if (analyses.length) {
+          morphContent = '<div class="kosha-vish-morph">' +
+            analyses.map(a => `<div style="margin:4px 0;padding:4px 0;border-bottom:1px solid var(--border,#d4a373)">${a}</div>`).join('') +
+            '</div>';
+        }
+      }
+      if (!morphContent) {
+        const text = (doc.body?.textContent || '').replace(/function\s+\w+\([^)]*\)\{[^}]*\}/g, '').trim();
+        if (text && /[\u0900-\u097F]/.test(text)) {
+          morphContent = `<div class="kosha-vish-morph">${text.substring(0, 800)}</div>`;
+        }
+      }
+      if (morphContent) {
+        html += `<div class="kosha-vish-section"><div class="kosha-vish-label">पदविश्लेषणम्</div>${morphContent}</div>`;
+      }
+    } catch {
+      html += '<div class="kosha-vish-section"><div class="kosha-vish-label">पदविश्लेषणम्</div><div class="kosha-vish-error">SCL server unavailable</div></div>';
+    }
+
+    if (thisLookup !== koshaLookupId) return;
+    body.innerHTML = html || '<div class="kosha-none">विश्लेषण उपलब्ध नहीं</div>';
+
+    // Make split parts clickable — clicking opens that part in kosha
+    body.querySelectorAll('.kosha-vish-part').forEach(el => {
+      el.addEventListener('click', () => openKosha(el.textContent));
+    });
 
   } else {
     // ── शब्दरूप tab — uses mw_linga.json for gender + Vidyut WASM ──
