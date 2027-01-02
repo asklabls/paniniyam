@@ -11086,6 +11086,7 @@ let parCardList    = [];
 let parAutoplay    = false;
 let parAudio       = null;
 let parSpeed       = 1;
+let parRepeat      = 1;
 let parLoop        = false;
 let parLoopStart   = 0;
 let parLoopEnd     = 0;
@@ -11181,6 +11182,17 @@ function showParayanam(a, p) {
       if (parCardList.length) playParCardAt(startIdx, autoBtn);
     }
   });
+  // Repeat input (inline in header)
+  const repeatLabel = document.createElement('span');
+  repeatLabel.className = 'par-ctrl-label';
+  repeatLabel.textContent = 'Repeat:';
+  header.appendChild(repeatLabel);
+  const repeatIn = document.createElement('input');
+  repeatIn.type = 'number'; repeatIn.className = 'par-loop-num';
+  repeatIn.min = 1; repeatIn.max = 10; repeatIn.value = parRepeat;
+  repeatIn.addEventListener('change', () => { parRepeat = Math.max(1, +repeatIn.value || 1); });
+  header.appendChild(repeatIn);
+
   // Speed selector (inline in header)
   const speedSel = document.createElement('select');
   speedSel.className = 'par-speed-sel';
@@ -11273,6 +11285,7 @@ function showParayanam(a, p) {
 
 function stopParAutoplay() {
   parAutoplay = false;
+  parRepeatCount = 0;
   if (parAudio) { parAudio.pause(); parAudio = null; }
   $panelParayanam.querySelectorAll('.audio-btn.playing').forEach(b => {
     b.classList.remove('playing');
@@ -11284,6 +11297,8 @@ function stopParAutoplay() {
   const ab = $panelParayanam.querySelector('.list-autoplay-btn');
   if (ab) { ab.classList.remove('active'); ab.textContent = '▶▶'; }
 }
+
+let parRepeatCount = 0;
 
 async function playParCardAt(idx, autoBtn) {
   if (idx >= parCardList.length || !parAutoplay) { stopParAutoplay(); return; }
@@ -11313,6 +11328,7 @@ async function playParCardAt(idx, autoBtn) {
     if (!uri) {
       btn.classList.remove('loading'); btn.textContent = '▶';
       card.classList.remove('sutra-playing');
+      parRepeatCount = 0;
       if (parAutoplay) playParCardAt(idx + 1, autoBtn);
       return;
     }
@@ -11323,9 +11339,17 @@ async function playParCardAt(idx, autoBtn) {
     parAudio.playbackRate = parSpeed;
     await parAudio.play();
     parAudio.addEventListener('ended', () => {
+      parAudio = null;
+      parRepeatCount++;
+      if (parAutoplay && parRepeatCount < parRepeat) {
+        // Replay same sutra
+        btn.classList.remove('playing'); btn.textContent = '▶';
+        playParCardAt(idx, autoBtn);
+        return;
+      }
+      parRepeatCount = 0;
       btn.classList.remove('playing'); btn.textContent = '▶';
       card.classList.remove('sutra-playing');
-      parAudio = null;
       if (parAutoplay) {
         let next = idx + 1;
         if (parLoop && next > parLoopEnd) next = parLoopStart;
