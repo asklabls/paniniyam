@@ -712,7 +712,10 @@ body.nav-pinned #drawer-nav .drawer-close { display: none; }
   border-radius: 6px; border: 1px solid var(--border);
   background: var(--card-bg); color: var(--text); font-size: .8em;
 }
-.list-header { flex-wrap: wrap; }
+.ram-nav > .list-header {
+  flex-wrap: wrap; margin-bottom: 0;
+  padding-top: 6px; border-bottom: none;
+}
 
 /* ── Sutra card ───────────────────────────────────────────────── */
 .sutra-card {

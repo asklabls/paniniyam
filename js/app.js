@@ -11232,7 +11232,7 @@ function showParayanam(a, p) {
   header.appendChild(loopEndIn);
 
   header.appendChild(autoBtn);
-  content.appendChild(header);
+  nav.appendChild(header);
 
   // ── Sutra cards ──────────────────────────────────────────────────────────
   parCardList = [];
