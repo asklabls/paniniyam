@@ -386,6 +386,10 @@ When adding a new book (e.g. Ramayanam), add it as a child of `books` sub-tree.
 - `PAR_ADHYAYA_SHORT` — short adhyaya names for pills
 - `showParayanam(a, p)` — renders simplified sutra cards (number + text + ▶ audio only, no meta/commentary)
 - Own autoplay system: `parAutoplay`, `parAudio`, `playParCardAt()`, `stopParAutoplay()` — independent from main reader autoplay
+- **Playback controls** (inline in sticky nav header row):
+  - **Speed**: dropdown (0.8×–2×, incl. 0.1 increments); `parSpeed` state; applies to autoplay + individual plays
+  - **Repeat**: input (1–10); `parRepeat` / `parRepeatCount` state; replays each sutra N times before advancing
+  - **Loop**: toggle button + start/end sutra number inputs; `parLoop`, `parLoopStart`, `parLoopEnd` state; wraps autoplay back to start after reaching end
 - Reuses `ram-nav`, `ram-kanda-pill`, `ram-sarga-pill`, `ram-content` CSS classes from Ramayanam
 - Future: replace base64 audio with per-sutra MP3s on R2 (vault source: `_anant_vault/attachments/Audio/Ashtadhyayi/`)
 
@@ -466,7 +470,7 @@ When adding a new book (e.g. Ramayanam), add it as a child of `books` sub-tree.
 ### Cache busting
 - `index.html` loads `app.js?v=N` and `style.css?v=N`
 - Bump `N` in both tags on every push with user-visible changes
-- Current: `app.js?v=341`, `style.css?v=196`
+- Current: `app.js?v=349`, `style.css?v=202`
 
 ## Fonts
 - **Vesper Libre** — Sanskrit / Devanagari text (sutra text, commentary, meta block, nav labels)
