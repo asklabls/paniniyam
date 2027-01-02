@@ -11085,6 +11085,10 @@ let parCurrentPada = null;
 let parCardList    = [];
 let parAutoplay    = false;
 let parAudio       = null;
+let parSpeed       = 1;
+let parLoop        = false;
+let parLoopStart   = 0;
+let parLoopEnd     = 0;
 
 function showParayanam(a, p) {
   a = +a || 1; p = +p || 1;
@@ -11173,9 +11177,60 @@ function showParayanam(a, p) {
       parAutoplay = true;
       autoBtn.classList.add('active');
       autoBtn.textContent = '■■';
-      if (parCardList.length) playParCardAt(0, autoBtn);
+      const startIdx = parLoop ? parLoopStart : 0;
+      if (parCardList.length) playParCardAt(startIdx, autoBtn);
     }
   });
+  // Speed selector (inline in header)
+  const speedSel = document.createElement('select');
+  speedSel.className = 'par-speed-sel';
+  for (const sp of [0.8, 0.9, 1, 1.1, 1.2, 1.25, 1.5, 1.75, 2]) {
+    const opt = document.createElement('option');
+    opt.value = sp; opt.textContent = sp + '×';
+    if (sp === parSpeed) opt.selected = true;
+    speedSel.appendChild(opt);
+  }
+  speedSel.addEventListener('change', () => {
+    parSpeed = +speedSel.value;
+    if (parAudio) parAudio.playbackRate = parSpeed;
+  });
+  header.appendChild(speedSel);
+
+  // Loop toggle + range (inline in header)
+  const loopBtn = document.createElement('button');
+  loopBtn.className = 'par-loop-btn' + (parLoop ? ' active' : '');
+  loopBtn.textContent = 'Loop';
+  loopBtn.title = 'Loop a range of sūtras';
+  const loopStartIn = document.createElement('input');
+  loopStartIn.type = 'number'; loopStartIn.className = 'par-loop-num';
+  loopStartIn.min = 1; loopStartIn.max = filtered.length;
+  loopStartIn.value = parLoop ? parLoopStart + 1 : 1;
+  const loopDash = document.createElement('span');
+  loopDash.textContent = '—';
+  loopDash.className = 'par-ctrl-label';
+  const loopEndIn = document.createElement('input');
+  loopEndIn.type = 'number'; loopEndIn.className = 'par-loop-num';
+  loopEndIn.min = 1; loopEndIn.max = filtered.length;
+  loopEndIn.value = parLoop ? parLoopEnd + 1 : filtered.length;
+
+  loopBtn.addEventListener('click', () => {
+    parLoop = !parLoop;
+    loopBtn.classList.toggle('active', parLoop);
+    parLoopStart = Math.max(0, (+loopStartIn.value || 1) - 1);
+    parLoopEnd = Math.min(filtered.length - 1, (+loopEndIn.value || filtered.length) - 1);
+  });
+  const syncLoopRange = () => {
+    parLoopStart = Math.max(0, (+loopStartIn.value || 1) - 1);
+    parLoopEnd = Math.min(filtered.length - 1, (+loopEndIn.value || filtered.length) - 1);
+  };
+  loopStartIn.addEventListener('change', syncLoopRange);
+  loopEndIn.addEventListener('change', syncLoopRange);
+
+  header.appendChild(loopBtn);
+  header.appendChild(loopStartIn);
+  header.appendChild(loopDash);
+  header.appendChild(loopEndIn);
+
   header.appendChild(autoBtn);
   content.appendChild(header);
 
@@ -11197,9 +11252,10 @@ function showParayanam(a, p) {
     audioBtn.className = 'audio-btn';
     audioBtn.title = 'Play';
     audioBtn.textContent = '▶';
-    audioBtn.addEventListener('click', e => {
+    audioBtn.addEventListener('click', async e => {
       e.stopPropagation();
-      playsutra(s, audioBtn);
+      await playsutra(s, audioBtn);
+      if (currentAudio) currentAudio.playbackRate = parSpeed;
     });
     row.appendChild(audioBtn);
 
@@ -11264,12 +11320,17 @@ async function playParCardAt(idx, autoBtn) {
     btn.classList.add('playing');
     btn.textContent = '■';
     parAudio = new Audio(uri);
+    parAudio.playbackRate = parSpeed;
     await parAudio.play();
     parAudio.addEventListener('ended', () => {
       btn.classList.remove('playing'); btn.textContent = '▶';
       card.classList.remove('sutra-playing');
       parAudio = null;
-      if (parAutoplay) playParCardAt(idx + 1, autoBtn);
+      if (parAutoplay) {
+        let next = idx + 1;
+        if (parLoop && next > parLoopEnd) next = parLoopStart;
+        playParCardAt(next, autoBtn);
+      }
     });
   } catch (_) {
     btn.classList.remove('loading', 'playing'); btn.textContent = '▶';
